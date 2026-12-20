@@ -23,7 +23,9 @@ Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. S
 
 ## microSD
 
-Siapkan folder `/MP3` dan berkas berikut. Salin 13 rekaman ke kartu sesuai tabel. Serial Monitor mencatat waktu dari perintah putar hingga notifikasi selesai. Jika pengingat terpotong oleh beep, naikkan nilai Sisa untuk tahap terkait di Pengaturan portal. Selama pengingat, matriks menampilkan hitung mundur sampai 00:00.
+Letakkan 13 rekaman langsung di root microSD tanpa folder. DFPlayer memakai indeks kartu melalui `play(track)`. Urutan penyalinan dapat menentukan nomor trek meskipun nama berkas sudah benar. Uji setiap trek di Diagnostik sebelum penggunaan. Jika urutan salah, gunakan kartu kosong dan salin satu per satu dari 0001.mp3 hingga 0013.mp3 tanpa audio tambahan.
+
+Serial Monitor mencatat waktu dari perintah putar hingga notifikasi selesai. Jika pengingat terpotong oleh beep, naikkan nilai Sisa untuk tahap terkait di Pengaturan portal. Selama pengingat, matriks menampilkan hitung mundur sampai 00:00.
 
 | File | Isi |
 | --- | --- |

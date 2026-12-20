@@ -90,7 +90,7 @@ names.forEach((name,i)=>{
 });
 for(const [id,[label,min,max]] of Object.entries(fields))
  $('fields').insertAdjacentHTML('beforeend','<label>'+label+'<input required type="number" id="'+id+'" min="'+min+'" max="'+max+'"></label>');
-for(let n=1;n<=13;n++) $('mp3').add(new Option('00'+pad(n)+'.mp3 · '+(n<7?'Pembuka '+n:n<13?'Pengingat '+(n-6):'Alarm'),n));
+for(let n=1;n<=13;n++) $('mp3').add(new Option('Trek '+pad(n)+' · '+(n<7?'Pembuka '+n:n<13?'Pengingat '+(n-6):'Alarm'),n));
 function parseTime(v){
  if(!/^\d{1,2}:[0-5]\d$/.test(v)) return -1;
  const [m,t]=v.split(':').map(Number);return m*60+t;
@@ -142,7 +142,7 @@ function render(){
  const title=p===4?'KONFIRMASI':p===5?'SELESAI':p===6?(s.clock?'ERROR AUDIO':'ERROR RTC'):s.rows[i][0];
  if($('scroll').textContent!==title)put('scroll',title);
  $('scroll').style.animationDuration=(s.speed*(title.length*6+32)/1000)+'s';
- put('number',(i+1)+' / 6');put('track',s.track?'MP3 00'+pad(s.track):'');
+ put('number',(i+1)+' / 6');put('track',s.track?'Trek '+pad(s.track):'');
  put('timer',fmt(s.left));put('caption',p<2?'Durasi tahap':'Sisa waktu');
  $('bar').value=100*(1-s.left/s.rows[i][1]);
  put('start',p===4?'Konfirmasi ke tahap '+(i+2):p===5?'Nyalakan ulang untuk sesi baru':p===6?'Periksa perangkat':p===0?(s.track?'Uji audio berlangsung':'Mulai tahap '+(i+1)):'Sesi berlangsung');

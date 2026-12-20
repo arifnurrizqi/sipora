@@ -33,11 +33,11 @@ void play(uint16_t track) {
     Serial.printf("MP3 %04u belum selesai setelah %lu ms. Perbesar warningSeconds jika narasi terpotong.\n",
                   active, static_cast<unsigned long>(millis() - sent));
   }
-  // Perintah playMp3Folder mengganti audio aktif, termasuk pengingat.
-  player.playMp3Folder(track);
+  // File di root dipilih berdasarkan indeks kartu, bukan nama berkas.
+  player.play(track);
   active = track;
   sent = millis();
-  Serial.printf("Mulai /MP3/%04u.mp3\n", track);
+  Serial.printf("Mulai trek %u\n", track);
 }
 
 Event poll() {
@@ -45,13 +45,13 @@ Event poll() {
     const auto type = player.readType();
     const int value = player.read();
     if (type == DFPlayerCardRemoved || type == DFPlayerError || type == WrongStack) {
-      Serial.printf("DFPlayer error %d (%d)\n", type, value);
+      Serial.printf("DFPlayer error %d (%d), trek %u\n", type, value, active);
       stop();
       return Event::Error;
     }
     // Abaikan notifikasi ganda dari trek sebelumnya saat transisi.
     if (type == DFPlayerPlayFinished && active && millis() - sent >= 150) {
-      Serial.printf("Selesai /MP3/%04u.mp3 setelah %lu ms\n", active,
+      Serial.printf("Selesai trek %u setelah %lu ms\n", active,
                     static_cast<unsigned long>(millis() - sent));
       active = 0;
       return Event::Finished;
