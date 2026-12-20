@@ -4,6 +4,8 @@ Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. S
 
 ## Portal lokal
 
+Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga, `l` memilih batas daya uji 8,5 dBm, `m` memilih 13 dBm, dan `h` memulihkan batas bawaan radio. Perubahan melalui serial tidak disimpan. Firmware uji mulai pada 8,5 dBm. Bandingkan hasil pemindaian WiFi dari jarak dekat pada posisi yang sama.
+
 1. Build dan Upload firmware dari PlatformIO. Halaman `data/index.html` disertakan dalam firmware. Tidak perlu Upload Filesystem.
 2. Kata sandi awal hotspot adalah `sipora123`. Saat pertama kali memperbarui konfigurasi versi 1, kata sandi lama diganti sekali tanpa mengubah timer. Kirim `?` melalui Serial Monitor USB 115200 untuk melihat kredensial tersimpan. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
 3. Hubungkan HP ke WiFi SIPORA, pilih tetap terhubung tanpa internet, lalu buka http://192.168.4.1/ jika portal tidak muncul otomatis. Hotspot aktif selama perangkat menyala.

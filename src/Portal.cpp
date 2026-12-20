@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <WiFi.h>
+#include <esp_wifi.h>
 #include <WebServer.h>
 #include <DNSServer.h>
 #include <RTClib.h>
@@ -18,6 +19,8 @@ static unsigned cursor;
 static bool rtcOK, audioOK, ready;
 static String liveSsid;
 static bool networkChanged;
+static bool dnsReady;
+static const char *apStatus="Belum dimulai";
 
 void logEvent(const char *message) {
   char *line=history[cursor++%16];
@@ -159,22 +162,81 @@ static void request() {
 
 static void serve(void *) {
   for(;;) {
-    dns.processNextRequest();
+    if(dnsReady) dns.processNextRequest();
     web.handleClient();
     delay(2);
   }
+}
+
+static size_t ssidLength(const wifi_ap_config_t &ap) {
+  return ap.ssid_len ? ap.ssid_len :
+    strnlen(reinterpret_cast<const char*>(ap.ssid),sizeof ap.ssid);
+}
+
+// Uji radio dari USB tanpa mengubah NVS atau memulai ulang sesi.
+static int8_t originalPower;
+static void radioPower(int8_t power) {
+  const auto result=esp_wifi_set_max_tx_power(power);
+  if(result!=ESP_OK) Serial.printf("[WiFi] TX gagal: %s\n",esp_err_to_name(result));
+}
+
+static bool startAP() {
+  if(!WiFi.mode(WIFI_AP)) { apStatus="WiFi.mode gagal"; return false; }
+  if(!WiFi.softAP(settings.ssid,settings.password,6,0,4)) {
+    apStatus="softAP gagal"; return false;
+  }
+  if(!(WiFi.waitStatusBits(AP_STARTED_BIT,1500) & AP_STARTED_BIT)) {
+    apStatus="Tidak ada AP_START"; return false;
+  }
+  wifi_config_t config{};
+  if(esp_wifi_get_config(WIFI_IF_AP,&config)!=ESP_OK || config.ap.ssid_hidden ||
+     ssidLength(config.ap)!=strlen(settings.ssid) ||
+     memcmp(config.ap.ssid,settings.ssid,strlen(settings.ssid))!=0) {
+    apStatus="Konfigurasi radio tidak cocok"; return false;
+  }
+  if(WiFi.softAPIP()!=IPAddress(192,168,4,1)) {
+    apStatus="IP AP tidak sesuai"; return false;
+  }
+  if(esp_wifi_get_max_tx_power(&originalPower)==ESP_OK)
+    radioPower(WIFI_POWER_8_5dBm);
+  apStatus="AP_START";
+  return true;
+}
+
+static void printWiFi() {
+  Serial.printf("[WiFi] %s | DNS=%d HTTP-task=%d\n",apStatus,dnsReady,ready);
+  if(!(WiFi.getStatusBits() & AP_STARTED_BIT)) {
+    Serial.println("[WiFi] AP tidak aktif");
+    return;
+  }
+  wifi_config_t config{};
+  int8_t power=0;
+  if(esp_wifi_get_max_tx_power(&power)==ESP_OK)
+    Serial.printf("[WiFi] Batas TX %.2f dBm | bawaan %.2f dBm\n",power/4.0,originalPower/4.0);
+  if(esp_wifi_get_config(WIFI_IF_AP,&config)==ESP_OK)
+    Serial.printf("[WiFi] SSID=%.*s hidden=%u channel=%u IP=%s klien=%u\n",
+      int(ssidLength(config.ap)),reinterpret_cast<const char*>(config.ap.ssid),
+      config.ap.ssid_hidden,config.ap.channel,WiFi.softAPIP().toString().c_str(),
+      WiFi.softAPgetStationNum());
 }
 
 void portalBegin() {
   rtcOK=session.phase!=Phase::Fault || strcmp(error,"ERROR RTC")!=0;
   audioOK=session.phase!=Phase::Fault;
   liveSsid=settings.ssid;
-  WiFi.mode(WIFI_AP);
-  if(!WiFi.softAP(settings.ssid,settings.password)) { logEvent("Hotspot gagal"); return; }
-  dns.start(53,"*",WiFi.softAPIP());
+  WiFi.persistent(false);
+  for(int attempt=1;attempt<=3;attempt++) {
+    if(startAP()) break;
+    logEvent(apStatus);
+    WiFi.mode(WIFI_OFF);
+    if(attempt==3) return;
+    delay(300);
+  }
+  dnsReady=dns.start(53,"*",WiFi.softAPIP());
+  if(!dnsReady) logEvent("DNS gagal, akses lewat IP");
   pending=xSemaphoreCreateBinary();
   completed=xSemaphoreCreateBinary();
-  if(!pending || !completed) return;
+  if(!pending || !completed) { logEvent("Memori portal tidak cukup"); return; }
   const char *headers[]={"X-SIPORA"};
   web.collectHeaders(headers,1);
   web.on("/",HTTP_GET,[](){
@@ -199,11 +261,19 @@ void portalBegin() {
   web.begin();
   ready=xTaskCreate(serve,"portal",8192,nullptr,1,nullptr)==pdPASS;
   if(!ready) logEvent("Portal gagal");
+  printWiFi();
 }
 
 void portalLoop() {
-  if(Serial.available() && Serial.read()=='?')
-    Serial.printf("WiFi %s / %s  http://192.168.4.1/\n",settings.ssid,settings.password);
+  if(Serial.available()) {
+    const int ch=Serial.read();
+    if(originalPower && session.phase==Phase::Idle && (ch=='l' || ch=='m' || ch=='h')) {
+      radioPower(ch=='l' ? WIFI_POWER_8_5dBm : ch=='m' ? WIFI_POWER_13dBm : originalPower);
+      printWiFi();
+    }
+    if(ch=='?' || ch=='w') printWiFi();
+    if(ch=='?') Serial.printf("Konfigurasi tersimpan: %s / %s\n",settings.ssid,settings.password);
+  }
   if(!ready) return;
   static int clients=0;
   static uint32_t checked=0;
