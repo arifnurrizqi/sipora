@@ -31,6 +31,14 @@ fieldset{border:0;padding:0;margin:0;min-width:0}
 #msg{position:sticky;top:5px;z-index:2;background:#fff3db;border-radius:10px;padding:10px}#msg:empty{display:none}
 pre{font:14px/1.8 monospace;white-space:pre-wrap}
 @media(max-width:550px){article,.hero{padding:15px}#choices{grid-template-columns:1fr}.row{grid-template-columns:1fr 73px 66px;font-size:13px}nav button{font-size:13px}input{padding:9px 6px}}
+#otaCard{width:100%;margin-top:20px;text-align:left;padding:18px;border-radius:16px}
+#otaCard small{margin-top:4px;font-weight:400}
+#adminBox{position:fixed;inset:0;background:#092731aa;z-index:5;padding:18px;overflow:auto}
+#loginForm{max-width:390px;margin:12vh auto;background:white;padding:23px;border-radius:20px}
+#loginError,#otaNote{white-space:pre-line;overflow-wrap:anywhere}
+#loginError{color:#a63624}#updatePage{max-width:590px;margin:auto}
+#updatePage progress{accent-color:#00776b}#updatePage h2{margin-top:16px}
+[hidden]{display:none!important}
 </style>
 <main>
 <header><div><strong>SIPORA</strong><small>Pengingat mobilisasi</small></div><div id="link" class="off">Menghubungkan…</div></header>
@@ -62,11 +70,10 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <div id="rows"></div><p id="total"></p>
 <small>Sisa adalah waktu pengingat sebelum alarm. Total tidak termasuk pembuka, beep, dan konfirmasi.</small></article>
 <article><h2>Perangkat</h2><div id="fields" class="grid"></div>
-<label>Nama hotspot<input id="ssid" required maxlength="32"></label>
-<label>Kata sandi baru · kosongkan jika tetap<input id="password" type="password" minlength="8" maxlength="63" autocomplete="new-password"></label>
-<small>Gunakan karakter ASCII. Perubahan hotspot berlaku setelah alat dinyalakan ulang.</small>
 <button class="primary">Simpan pengaturan</button></article></fieldset></form>
 <div class="line"><button id="reload">Muat ulang</button><button id="reset" disabled>Pulihkan bawaan</button></div>
+<button id="otaCard" disabled><span class="line">Pembaruan firmware <span aria-hidden="true">→</span></span>
+<small id="fwVersion">Khusus administrator</small></button>
 </section>
 <section hidden>
 <article><h2>Kondisi perangkat</h2><pre id="health"></pre><div class="grid">
@@ -76,6 +83,18 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <small>Uji saat siaga. Tunggu rekaman selesai atau hentikan uji sebelum memulai sesi.</small></article></section>
 <section hidden><article><div class="line"><h2>Aktivitas</h2><button id="clear" disabled>Bersihkan</button></div>
 <small>16 peristiwa terakhir sejak alat menyala, terbaru di atas.</small><pre id="logs"></pre></article></section>
+<div id="adminBox" role="dialog" aria-modal="true" aria-labelledby="adminTitle" hidden>
+<form id="loginForm"><h2 id="adminTitle">Akses administrator</h2>
+<label>Kata sandi administrator<input id="adminPass" type="password" required maxlength="64" autocomplete="current-password"></label>
+<p id="loginError" role="alert"></p>
+<div class="grid"><button type="button" id="cancelLogin">Batal</button><button id="enterAdmin" class="selected">Masuk</button></div></form></div>
+<div id="updatePage" hidden>
+<button id="backSettings">← Pengaturan</button>
+<article><h2>Pembaruan firmware</h2><p id="deviceVersion"></p>
+<label>Pilih paket SIPORA (.bin)<input id="binary" type="file" accept=".bin"></label>
+<p id="otaNote" role="status"></p><progress id="otaBar" max="100" value="0"></progress>
+<small>Tetap terhubung ke WiFi SIPORA. Jangan matikan alat atau tutup halaman selama pembaruan.</small>
+<button id="update" class="primary" disabled>Update firmware</button></article></div>
 </main>
 <script>
 const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
@@ -112,8 +131,8 @@ function timers(){
 }
 function loadForm(){
  s.rows.forEach((r,i)=>{$('d'+i).value=fmt(r[1]);$('w'+i).value=r[2]});
- for(const k of [...Object.keys(fields),'ssid']) $(k).value=s[k];
- $('password').value='';dirty=false;timers();
+ for(const k of Object.keys(fields)) $(k).value=s[k];
+ dirty=false;timers();
 }
 $('form').oninput=()=>{dirty=true;timers()};
 $('reload').onclick=()=>{if(s)loadForm()};
@@ -126,12 +145,14 @@ for(const id of ['copy','demo']) $(id).onclick=()=>{
 };
 $('form').onsubmit=e=>{
  e.preventDefault();const data=timers();if(!data)return;
- for(const k of [...Object.keys(fields),'ssid','password']) data[k]=$(k).value;
+ for(const k of Object.keys(fields)) data[k]=$(k).value;
  send('save','',data);
 };
 let pendingStage=null;
 function render(){
- const ok=online&&!busy, idle=ok&&s.phase===0&&!s.track;
+ const ok=online&&!busy&&!s.updating, idle=ok&&s.phase===0&&!s.track;
+ $('otaCard').disabled=!idle||!s.capacity;
+ $('update').disabled=!idle||!selectedFile||sending;
  if(!idle||pendingStage!==s.index)pendingStage=null;
  $('startPanel').hidden=pendingStage===null;
  $('start').hidden=pendingStage!==null;
@@ -144,7 +165,8 @@ function render(){
  [...$('choices').children].forEach((b,i)=>{b.disabled=!idle;b.classList.toggle('selected',s&&s.index===i)});
  if(!online){put('timer','--:--');put('phase','Tidak terhubung');put('clock','--:--:--');return}
  const p=s.phase,i=s.index;
- put('lock',s.restart?'Nyalakan ulang setelah sesi untuk menerapkan perubahan hotspot.':idle?'Pengaturan tersedia saat siaga.':'Pengaturan terkunci selama sesi atau uji audio.');
+ put('fwVersion','v'+s.version+' · Khusus administrator');
+ put('lock',s.updating?'Pembaruan firmware berlangsung.':idle?'Pengaturan tersedia saat siaga.':'Pengaturan terkunci selama sesi atau uji audio.');
  put('phase',s.warning?'Pengingat':['Siaga','Pembukaan','Aktif','Alarm','Konfirmasi','Selesai','Gangguan'][p]);
  put('clock',s.clock?new Date(s.clock*1000).toISOString().slice(11,19):'RTC bermasalah');
  const title=p===4?'KONFIRMASI':p===5?'SELESAI':p===6?(s.clock?'ERROR AUDIO':'ERROR RTC'):s.rows[i][0];
@@ -173,7 +195,7 @@ async function request(action,value,extra){
   if(res.ok&&['save','reset'].includes(action))dirty=false;
   if(!dirty&&document.activeElement?.closest('form')==null)loadForm();
   if(action&&res.ok&&['save','reset'].includes(action))loadForm();
-  if(action)put('msg',res.ok?(['save','reset'].includes(action)?'Pengaturan tersimpan.'+(s.restart?' Nyalakan ulang untuk menerapkan hotspot.':''):''):res.status===409?'Status berubah. Periksa tahap aktif.':res.status===400?'Periksa nilai pengaturan.':'Gagal menyimpan pengaturan.');
+  if(action)put('msg',res.ok?(['save','reset'].includes(action)?'Pengaturan tersimpan.':''):res.status===409?'Status berubah. Periksa tahap aktif.':res.status===400?'Periksa nilai pengaturan.':'Gagal menyimpan pengaturan.');
  }catch(e){if(n===seq){online=false;put('msg','Sambungkan kembali ke hotspot alat. Periksa status sebelum mengulang perintah.')}}finally{
   clearTimeout(timeout);if(n===seq){busy=false;render()}
  }
@@ -199,10 +221,75 @@ $('acceptStart').onclick=()=>{
 $('volume').oninput=e=>{drag=true;put('level',e.target.value+' / 30')};
 $('volume').onchange=e=>{drag=false;send('volume',e.target.value)};
 $('color').onchange=e=>document.querySelector('.hero').style.setProperty('--led',e.target.value);
-$('reset').onclick=()=>{if(confirm('Pulihkan timer, nama hotspot dan pengaturan awal? Kata sandi tetap.'))send('reset')};
+$('reset').onclick=()=>{if(confirm('Pulihkan timer dan pengaturan perangkat?'))send('reset')};
 $('sync').onclick=()=>send('sync',Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60);
 $('test').onclick=()=>send('test',$('mp3').value);
 for(const id of ['stop','led','clear']) $(id).onclick=()=>send(id);
-async function poll(){if(!busy)await request();setTimeout(poll,800)}
+let admin='',selectedFile=null,sending=false,expiry;
+async function otaPost(path,body='',offset=0){
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
+ try{
+  const r=await fetch('/ota/'+path,{method:'POST',signal:controller.signal,cache:'no-store',
+   headers:{'X-SIPORA':'1','X-Admin':admin,'X-Offset':String(offset),'Content-Type':'text/plain'},body});
+  if(!r.ok)throw Error(({401:path==='login'?'Kata sandi salah.':'Silakan masuk kembali.',409:'Alat sedang digunakan atau urutan unggah berubah.',422:'Paket tidak sesuai atau tanda tangan tidak valid.',429:'Tunggu satu menit sebelum mencoba lagi.'})[r.status]||'Pembaruan gagal. Periksa koneksi dan paket.');
+  return await r.json();
+ }finally{clearTimeout(timeout)}
+}
+function leaveAdmin(){
+ if(sending)return;
+ clearTimeout(expiry);
+ if(admin)otaPost('logout').catch(()=>{});
+ admin='';selectedFile=null;$('binary').value='';
+ $('updatePage').hidden=true;document.querySelector('nav').hidden=false;
+ document.querySelectorAll('nav button')[1].click();
+}
+$('otaCard').onclick=()=>{
+ $('adminBox').hidden=false;put('loginError','');$('adminPass').value='';$('adminPass').focus();
+};
+$('cancelLogin').onclick=()=>{$('adminBox').hidden=true;$('adminPass').value=''};
+$('loginForm').onsubmit=async e=>{
+ e.preventDefault();$('enterAdmin').disabled=$('cancelLogin').disabled=true;
+ try{
+  const reply=await otaPost('login',$('adminPass').value);
+  if(!reply.token)throw Error('Sesi tidak valid.');
+  admin=reply.token;expiry=setTimeout(()=>{if(!sending){leaveAdmin();put('msg','Sesi administrator berakhir.')}},300000);
+  $('adminBox').hidden=true;document.querySelector('nav').hidden=true;
+  document.querySelectorAll('section').forEach(p=>p.hidden=true);
+  $('updatePage').hidden=false;$('otaBar').value=0;put('otaNote','Gunakan paket bertanda tangan dari folder firmware.');
+  put('deviceVersion','SIPORA · ESP32-C3 · v'+s.version+' · Slot '+s.capacity/1024+' KiB');
+  window.scrollTo(0,0);
+ }catch(err){put('loginError',err.message)}
+ finally{$('adminPass').value='';$('enterAdmin').disabled=$('cancelLogin').disabled=false}
+};
+$('backSettings').onclick=leaveAdmin;
+$('binary').onchange=()=>{
+ const f=$('binary').files[0];
+ selectedFile=f&&/\.bin$/i.test(f.name)&&f.size>=1120&&f.size<=s.capacity+96?f:null;
+ put('otaNote',selectedFile?f.name+' · '+Math.ceil(f.size/1024)+' KiB':'Pilih file .bin sesuai ukuran slot.');render();
+};
+$('update').onclick=async()=>{
+ if(!selectedFile||!admin||sending||!online||s.phase!==0||s.track)return;
+ sending=true;seq++;clearTimeout(expiry);$('binary').disabled=$('backSettings').disabled=$('update').disabled=true;
+ try{
+  const f=selectedFile;
+  for(let pos=0;pos<f.size;pos+=4096){
+   const bytes=new Uint8Array(await f.slice(pos,pos+4096).arrayBuffer());
+   await otaPost('chunk',btoa(String.fromCharCode(...bytes)),pos);
+   const pct=Math.floor(99*(pos+bytes.length)/f.size);
+   $('otaBar').value=pct;put('otaNote','Mengunggah · '+pct+'%');
+  }
+  put('otaNote','Memeriksa tanda tangan dan firmware…');
+  await otaPost('finish');admin='';$('otaBar').value=100;
+  put('otaNote','Berhasil · 100%. Alat memulai ulang. Sambungkan kembali WiFi SIPORA bila perlu.');
+  setTimeout(async function reconnect(){
+   try{const r=await fetch('/status',{cache:'no-store'});if((await r.json()).version)return location.replace('/')}
+   catch{}setTimeout(reconnect,3000);
+  },6000);
+ }catch(err){
+  sending=false;$('binary').disabled=$('backSettings').disabled=false;
+  leaveAdmin();put('msg',err.message+' Periksa versi perangkat sebelum mencoba kembali.');
+ }
+};
+async function poll(){if(!busy&&!sending)await request();setTimeout(poll,800)}
 poll();
 </script></html>

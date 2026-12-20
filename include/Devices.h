@@ -13,6 +13,7 @@ Event poll();
 }
 
 namespace screen {
+void progress(int percent);
 void showVolume(int level);
 const char *rtcDiagnostic();
 uint32_t clockTime();

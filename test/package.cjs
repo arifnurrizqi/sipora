@@ -1,0 +1,17 @@
+const fs=require('node:fs'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const version=fs.readFileSync('include/Version.h','utf8').match(/SIPORA_VERSION "([0-9.]+)"/)[1];
+const pkg=fs.readFileSync('firmware/SIPORA_v'+version+'.bin');
+const key=Buffer.from(fs.readFileSync('include/OtaPublicKey.h','utf8').match(/\{(.*)\}/)[1].split(',').map(Number));
+const app=pkg.subarray(96);
+assert.equal(pkg.subarray(0,12).toString(),'SIPORA-C3-V1');
+assert.equal(pkg.readUInt32LE(12),app.length);
+assert.equal(app.readUInt16LE(12),5);
+assert(app.length<=0x140000);
+assert(app.equals(fs.readFileSync('.pio/build/esp32-c3-devkitm-1/firmware.bin')));
+assert(app.includes(fs.readFileSync('data/index.html')));
+assert(app.includes(Buffer.from(version)));
+const valid=()=>crypto.verify('sha256',app,{key,type:'spki',format:'der'},pkg.subarray(17,17+pkg[16]));
+assert(valid());
+app[500]^=1;
+assert(!valid());
+console.log('Paket OTA terverifikasi, perubahan satu byte ditolak.');

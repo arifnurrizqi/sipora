@@ -16,6 +16,13 @@ static uint32_t testAt;
 static bool testing, refresh;
 static uint32_t volumeAt;
 static bool showingVolume;
+void progress(int percent) {
+  showingVolume=testing=false;
+  snprintf(digits,sizeof digits,"%d%%",percent);
+  matrix.displayClear();
+  matrix.setTextAlignment(PA_CENTER);
+  matrix.print(digits);
+}
 void showVolume(int level) {
   showingVolume=true;
   volumeAt=millis();

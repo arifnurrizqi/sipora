@@ -2,6 +2,7 @@
 #include "Buttons.h"
 #include "Devices.h"
 #include "Portal.h"
+#include "FirmwareOTA.h"
 
 Session session;
 VolumeButton up(cfg::up), down(cfg::down);
@@ -36,11 +37,18 @@ void setup() {
     session.phase = Phase::Fault;
   }
   portalBegin();
+  ota::verifyBoot(portalReady() && session.phase!=Phase::Fault);
   logEvent(saved ? "Sistem dinyalakan" : "Gagal menyimpan konfigurasi");
   if (session.phase==Phase::Fault) logEvent(error);
 }
 
 void loop() {
+  ota::tick();
+  if(ota::locked()) {
+    portalLoop();
+    delay(2);
+    return;
+  }
   const uint32_t now = millis();
   if (session.phase != Phase::Fault && session.phase != Phase::Done) {
     const auto event = audio::poll();
@@ -73,6 +81,6 @@ void loop() {
     }
   }
   portalLoop();
-  screen::render(session, millis(), error);
+  if(!ota::locked()) screen::render(session, millis(), error);
   delay(2);
 }

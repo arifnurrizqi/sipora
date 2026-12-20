@@ -7,6 +7,8 @@
 #include <cJSON.h>
 #include "Portal.h"
 #include "Devices.h"
+#include "FirmwareOTA.h"
+#include "Version.h"
 
 extern const char page[] asm("_binary_data_index_html_start");
 static WebServer web(80);
@@ -18,7 +20,6 @@ static char history[16][96];
 static unsigned cursor;
 static bool rtcOK, audioOK, ready;
 static String liveSsid;
-static bool networkChanged;
 static bool dnsReady;
 static const char *apStatus="Belum dimulai";
 
@@ -44,8 +45,9 @@ static void status() {
   num("audio",audioOK && session.phase!=Phase::Fault);
   num("clock",rtcOK ? screen::clockTime() : 0);
   cJSON_AddStringToObject(j,"rtcInfo",screen::rtcDiagnostic());
-  num("restart",networkChanged);
-  cJSON_AddStringToObject(j,"ssid",settings.ssid);
+  num("updating",ota::locked());
+  num("capacity",ota::capacity());
+  cJSON_AddStringToObject(j,"version",SIPORA_VERSION);
   cJSON_AddStringToObject(j,"live",liveSsid.c_str());
   cJSON *rows=cJSON_AddArrayToObject(j,"rows");
   for (unsigned i=0;i<cfg::count;i++) {
@@ -72,15 +74,10 @@ static long number(String name,long low,long high) {
   return n>=low && n<=high ? long(n) : -1;
 }
 
-static bool printable(const String &s,size_t min,size_t max) {
-  if(s.length()<min || s.length()>max) return false;
-  for(unsigned i=0;i<s.length();i++) if(s[i]<32 || s[i]>126) return false;
-  return true;
-}
-
 static int configure(bool reset) {
   Settings next=reset ? Settings{} : settings;
   if(reset) {
+    strcpy(next.ssid,settings.ssid);
     strcpy(next.password,settings.password);
   } else {
     for(int i=0;i<6;i++) {
@@ -91,19 +88,9 @@ static int configure(bool reset) {
     next.speed=number("speed",15,100);
     next.volume=number("defaultVolume",0,30);
     next.hold=number("hold",1000,5000);
-    String ssid=web.arg("ssid"), password=web.arg("password");
-    ssid.trim();
-    if(!printable(ssid,1,32)) return 400;
-    ssid.toCharArray(next.ssid,sizeof next.ssid);
-    if(password.length()) {
-      if(!printable(password,8,63)) return 400;
-      password.toCharArray(next.password,sizeof next.password);
-    }
   }
   if(!next.valid()) return 400;
-  bool changed=strcmp(next.password,settings.password)!=0;
   if(!saveSettings(next)) return 500;
-  networkChanged=networkChanged || changed || liveSsid!=settings.ssid;
   screen::apply();
   audio::volume(settings.volume-audio::currentVolume());
   logEvent(reset ? "Pengaturan awal dipulihkan" : "Konfigurasi disimpan");
@@ -111,6 +98,7 @@ static int configure(bool reset) {
 }
 
 static int command() {
+  if(ota::locked()) return 409;
   String action=web.arg("action");
   if(action=="clear") { cursor=0; return 200; }
   if(session.phase==Phase::Fault || session.phase==Phase::Done) return 409;
@@ -220,6 +208,8 @@ static void printWiFi() {
       WiFi.softAPgetStationNum());
 }
 
+bool portalReady() { return ready && dnsReady; }
+
 void portalBegin() {
   rtcOK=session.phase!=Phase::Fault || strcmp(error,"ERROR RTC")!=0;
   audioOK=session.phase!=Phase::Fault;
@@ -237,23 +227,26 @@ void portalBegin() {
   pending=xSemaphoreCreateBinary();
   completed=xSemaphoreCreateBinary();
   if(!pending || !completed) { logEvent("Memori portal tidak cukup"); return; }
-  const char *headers[]={"X-SIPORA"};
-  web.collectHeaders(headers,1);
+  const char *headers[]={"X-SIPORA","X-Admin","X-Offset"};
+  web.collectHeaders(headers,3);
   web.on("/",HTTP_GET,[](){
     if(web.hostHeader()!="192.168.4.1" && web.hostHeader()!="192.168.4.1:80") {
       web.sendHeader("Location","http://192.168.4.1/");
       web.send(302); return;
     }
     web.sendHeader("X-Frame-Options","DENY");
+    web.sendHeader("Cache-Control","no-store");
     web.send_P(200,"text/html; charset=utf-8",page);
   });
   web.on("/status",HTTP_GET,request);
-  web.on("/control",HTTP_POST,[](){
+  auto post=[](){
     if(web.header("X-SIPORA")!="1" || (web.hostHeader()!="192.168.4.1" && web.hostHeader()!="192.168.4.1:80")) {
       web.send(403); return;
     }
     request();
-  });
+  };
+  for(const char *path:{"/control","/ota/login","/ota/logout","/ota/chunk","/ota/finish"})
+    web.on(path,HTTP_POST,post);
   web.onNotFound([](){
     web.sendHeader("Location","http://192.168.4.1/");
     web.send(302);
@@ -287,8 +280,11 @@ void portalLoop() {
     clients=n;
   }
   if(xSemaphoreTake(pending,0)==pdTRUE) {
-    code=web.method()==HTTP_POST ? command() : 200;
-    status();
+    if(web.uri().startsWith("/ota/")) code=ota::handle(web,response);
+    else {
+      code=web.method()==HTTP_POST ? command() : 200;
+      status();
+    }
     xSemaphoreGive(completed);
   }
 }

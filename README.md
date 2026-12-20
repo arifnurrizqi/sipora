@@ -1,4 +1,4 @@
-# SIPORA — firmware uji ESP32-C3
+# SIPORA v1.0.0 — pengingat mobilisasi ESP32-C3
 
 Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. Sesuaikan keenam timer melalui portal sesuai protokol yang disetujui sebelum penggunaan pada pasien. Nilai awal di `include/Config.h` dipakai saat belum ada pengaturan tersimpan atau saat memulihkan bawaan.
 
@@ -10,15 +10,72 @@ Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga
 2. Kata sandi awal hotspot adalah `sipora123`. Saat pertama kali memperbarui konfigurasi versi 1, kata sandi lama diganti sekali tanpa mengubah timer. Kirim `?` melalui Serial Monitor USB 115200 untuk melihat kredensial tersimpan. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
 3. Hubungkan HP ke WiFi SIPORA, pilih tetap terhubung tanpa internet, lalu buka http://192.168.4.1/ jika portal tidak muncul otomatis. Hotspot aktif selama perangkat menyala.
 4. Saat siaga, buka Pengaturan. Isi MM:SS (00:02 sampai 99:59) dan sisa waktu pengingat dalam detik (minimal 1 dan kurang dari durasi). Pilih Demo atau salin tahap pertama bila perlu. Tekan Simpan. Pengaturan tersimpan di NVS. Volume di Dasbor hanya mengatur suara saat ini.
-5. Perubahan nama dan kata sandi hotspot berlaku setelah alat dinyalakan ulang. Pemulihan bawaan mempertahankan kata sandi. Hindari memutus daya selama sesi.
+5. Menu pengaturan hotspot sudah dihapus. Perangkat lama tetap memakai SSID dan kata sandi yang tersimpan. Pemulihan bawaan hanya mereset timer dan pengaturan perangkat. Hindari memutus daya selama sesi.
 6. Di Diagnostik, sinkronkan jam dari HP dan uji matriks serta 13 trek. Hentikan uji sebelum memulai sesi. Pantau tombol, koneksi dan memori. Riwayat berisi 16 peristiwa terakhir di RAM, dengan waktu relatif sejak boot.
 7. Uji mulai dari Dasbor, putuskan WiFi HP, lalu sambungkan kembali. Timer harus terus berjalan di alat. Bandingkan countdown dan tahap di kedua tampilan. Uji konfirmasi dari tombol dan web. Nyalakan ulang setelah selesai untuk memeriksa persistensi.
 
 `src/Portal.cpp` menangani SoftAP, DNS, HTTP dan riwayat. `src/Settings.cpp` memvalidasi dan menyimpan konfigurasi. Jalankan `node test/portal.cjs` untuk simulasi JavaScript tanpa perangkat keras.
 
+## Pembaruan firmware melalui WiFi (OTA)
+
+### Akses dan keamanan
+
+| Akses | Nilai |
+| --- | --- |
+| SSID bawaan | `SIPORA` |
+| Kata sandi WiFi bawaan | `sipora123` |
+| Portal | http://192.168.4.1/ |
+| Kata sandi administrator OTA | `nerothecat` |
+
+README ini memuat kredensial. Simpan proyek secara privat. Bagikan hanya paket rilis kepada operator. Gunakan hotspot di lingkungan tepercaya karena portal memakai HTTP lokal tanpa TLS. Pengguna WiFi dapat mengendalikan sesi, sedangkan update membutuhkan login administrator. Tidak ada kombinasi tombol untuk OTA.
+
+ESP32 memeriksa kata sandi di `src/FirmwareOTA.cpp` menggunakan ringkasan SHA-256. Kata sandi administrator tidak disertakan dalam HTML. Lima kesalahan login berturut-turut memblokir percobaan selama 60 detik. Satu token acak disimpan dalam memori, berlaku selama lima menit tanpa aktivitas OTA. Login baru menggantikan sesi sebelumnya saat tidak ada unggahan. Tombol kembali menutup sesi admin. Untuk mengganti sandi, ubah `adminHash` di sumber, buat rilis baru dan perbarui catatan privat.
+
+### Pemasangan pertama melalui USB
+
+1. Siapkan PlatformIO, Node.js (diuji dengan Node 24) dan kabel USB data. Jalankan perintah berikut dari direktori proyek. Jika `pio` belum masuk PATH, pakai terminal PlatformIO atau `& "$HOME\.platformio\penv\Scripts\pio.exe"` di PowerShell.
+2. Pastikan sesi selesai dan tidak ada audio aktif. Tutup Serial Monitor. Gunakan port USB ESP32 yang benar, misalnya COM8.
+
+```powershell
+pio run
+node test/portal.cjs
+node test/package.cjs
+pio run -t upload --upload-port COM8
+```
+
+Firmware lama belum memiliki penerima OTA. Pemasangan versi ini melalui USB diperlukan sekali. Portal, program dan kunci publik terpasang bersama. Tidak perlu memformat flash, menghapus NVS, atau mengunggah filesystem. Nyalakan ulang perangkat, hubungkan ke WiFi dan cek versi pada kartu paling bawah tab **Pengaturan**.
+
+### Update berikutnya dari HP
+
+1. Salin paket `firmware/SIPORA_v1.0.0.bin` atau versi terbaru ke HP. Gunakan peramban biasa jika jendela captive portal tidak menyediakan pemilih berkas.
+2. Saat alat siaga dan tidak sedang menguji audio, ketuk **Pengaturan → Pembaruan firmware**. Masukkan kata sandi administrator dan ketuk **Masuk**.
+3. Periksa versi, pilih berkas `.bin`, periksa nama dan ukuran, lalu ketuk **Update firmware**. Jaga daya dan WiFi tetap stabil. Jangan tutup halaman.
+4. Portal dan matriks menampilkan persentase. Alat mengunci tombol sesi dan perintah kontrol selama penulisan. Angka 100% muncul setelah validasi dan pemilihan slot boot berhasil.
+5. ESP32 restart otomatis. HP mungkin perlu disambungkan kembali ke hotspot. Portal mencoba kembali ke dasbor. Periksa versi di Pengaturan, timer tersimpan, jam, suara dan tombol sebelum penggunaan.
+
+### Pembuatan rilis dan cadangan kunci
+
+- Ubah `SIPORA_VERSION` di `include/Version.h` setiap rilis, misalnya menjadi `1.0.1`. Jalankan Build, kemudian kedua uji Node di atas. `scripts/package.py` memanggil `scripts/sign.cjs` untuk menerbitkan `firmware/SIPORA_v1.0.1.bin` setelah image dibangun. Build versi yang sama dapat menimpa paket lama. Bila paket dihapus dan Build tidak melakukan kompilasi ulang, jalankan `node scripts/sign.cjs sign .pio/build/esp32-c3-devkitm-1/firmware.bin` hanya untuk image terbaru dari proyek ini.
+- **Cadangkan `.sipora-private/ota.pem` secara aman dan terenkripsi di luar folder proyek.** Skrip membuat pasangan kunci saat build pertama. Kunci privat diabaikan Git. Jangan kirim ke HP, unggah ke repositori, atau bagikan bersama folder proyek. Pertahankan `include/OtaPublicKey.h` di sumber. Untuk pindah komputer, pulihkan kunci privat ke jalur yang sama. Jika kunci hilang, perangkat lama perlu dipasang ulang lewat USB untuk mempercayai pasangan kunci baru.
+- Gunakan paket rilis khusus portal. File mentah `.pio/build/esp32-c3-devkitm-1/firmware.bin` dipakai oleh PlatformIO untuk USB. Jangan flash paket OTA langsung ke alamat flash. Jangan unggah bootloader atau tabel partisi lewat portal.
+- Paket mempunyai header 96 byte berisi penanda `SIPORA-C3-V1`, panjang image dan tanda tangan ECDSA P-256 atas SHA-256 image. ESP32 menulis image ke slot pasif lalu memeriksa tanda tangan, validitas image dan target ESP32-C3 sebelum memilih slot boot. Kedua slot berukuran 1.310.720 byte masing-masing. Pertahankan layout flash yang sama untuk OTA. Versi lama yang ditandatangani kunci yang sama masih dapat dipasang.
+- Pembaruan aplikasi tidak menulis microSD. Konfigurasi disimpan di NVS terpisah. Jika format Settings berubah pada versi mendatang, sediakan migrasi dan uji pemulihan terlebih dahulu.
+
+### Gangguan dan pemulihan
+
+- **Kartu nonaktif** — periksa koneksi, status siaga dan uji audio. Saat KONFIRMASI, sesi masih berlangsung. Setelah SELESAI, nyalakan ulang sesuai alur sesi.
+- **Koneksi terputus** — setelah 30 detik tanpa potongan data, penulisan yang belum selesai dibatalkan. Sambungkan kembali dan periksa versi sebelum mencoba lagi. Slot lama tetap dipilih sampai verifikasi akhir berhasil.
+- **Paket ditolak** — periksa target ESP32-C3, ukuran, kunci dan berkas dari folder `firmware`. Jangan mengedit isi berkas. Kesalahan 401 berarti akses ditolak, 409 status tidak sesuai, 422 paket gagal diverifikasi, 429 batas login, dan 500 kesalahan internal.
+- **Gagal boot** — jika bootloader mendukung rollback dan image berstatus pending verification, firmware menunggu RTC, DFPlayer, DNS dan tugas server siap sebelum mengonfirmasi boot. Jika pemeriksaan gagal, perangkat meminta rollback. Ini tidak mendeteksi semua masalah setelah boot. Bila perangkat tidak pulih, gunakan USB dan proyek versi terakhir yang berfungsi. Jangan hapus flash jika ingin mempertahankan konfigurasi.
+- **Uji meja OTA** — uji login salah dan benar, larangan saat sesi aktif, putus koneksi saat upload, paket rusak, update sah, restart dan persistensi. Lakukan uji pemulihan pada perangkat uji. Simulasi Node tidak membuktikan penulisan flash dan rollback fisik.
+
+### Modul OTA
+
+`src/FirmwareOTA.cpp` menangani login, validasi, penulisan slot dan boot. `src/Portal.cpp` meneruskan POST lokal `/ota/login`, `/ota/chunk`, `/ota/finish` dan `/ota/logout` ke loop perangkat. Browser mengirim potongan 4096 byte dalam Base64 dengan token dan offset. Navigasi pembaruan berada di `data/index.html`. `src/Screen.cpp` menampilkan progres. Tes portal memeriksa alur login dan pengiriman potongan simulasi. Tes paket membandingkan image dengan build, memeriksa HTML serta tanda tangan, lalu memastikan perubahan satu byte ditolak.
+
 ## Koneksi
 
-- DS3231 SDA 4, SCL 5. MAX7219 FC16 empat modul DIN 7, CLK 6, CS 10.
+- DS3231 SDA 8, SCL 9. MAX7219 FC16 empat modul DIN 7, CLK 6, CS 10.
 - Tombol normally open ke GND bersama dengan INPUT_PULLUP. VOL+ GPIO0, VOL- GPIO1, NEXT GPIO3.
 - DFPlayer TX ke GPIO20 (RX), DFPlayer RX melalui resistor seri 1 kΩ ke GPIO21 (TX). Satukan GND. UART 9600. Gunakan board dengan USB native untuk Serial Monitor 115200. Periksa apakah pin 20/21 terhubung juga ke konverter USB-UART sebelum memasang DFPlayer.
 - Sakelar ON/OFF memutus daya. RTC yang kehilangan daya memakai waktu kompilasi. Periksa jam setelah upload.
@@ -36,7 +93,7 @@ Serial Monitor mencatat waktu dari perintah putar hingga notifikasi selesai. Jik
 | 0012.mp3 | Pengingat akhir rangkaian tahap 6 |
 | 0013.mp3 | Beep akhir setiap tahap |
 
-Gunakan audio lebih dari 150 ms. Batas tunggu pembuka dan pengingat 5 menit, beep 15 detik. DFPlayer harus mengirim notifikasi selesai via TX. Jika muncul ERROR AUDIO, cek kartu, berkas, daya dan UART lalu nyalakan ulang. ERROR RTC menandakan inisialisasi RTC gagal.
+Gunakan audio lebih dari 150 ms. Batas tunggu pembuka dan pengingat 5 menit, beep 15 detik. Firmware membaca notifikasi selesai atau memeriksa status tiap 500 ms dan menunggu dua laporan berhenti setelah memutar. Jika muncul ERROR AUDIO, cek kartu, berkas, daya dan UART lalu nyalakan ulang. ERROR RTC menandakan inisialisasi RTC gagal. Kirim `t` melalui Serial Monitor untuk membaca fase, timer, trek, volume dan tombol.
 
 ## Uji meja
 
