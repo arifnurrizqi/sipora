@@ -1,4 +1,4 @@
-# SIPORA v1.0.0 — pengingat mobilisasi ESP32-C3
+# SIPORA v1.1.0 — pengingat mobilisasi ESP32-C3
 
 Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. Sesuaikan keenam timer melalui portal sesuai protokol yang disetujui sebelum penggunaan pada pasien. Nilai awal di `include/Config.h` dipakai saat belum ada pengaturan tersimpan atau saat memulihkan bawaan.
 
@@ -15,6 +15,15 @@ Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga
 7. Uji mulai dari Dasbor, putuskan WiFi HP, lalu sambungkan kembali. Timer harus terus berjalan di alat. Bandingkan countdown dan tahap di kedua tampilan. Uji konfirmasi dari tombol dan web. Nyalakan ulang setelah selesai untuk memeriksa persistensi.
 
 `src/Portal.cpp` menangani SoftAP, DNS, HTTP dan riwayat. `src/Settings.cpp` memvalidasi dan menyimpan konfigurasi. Jalankan `node test/portal.cjs` untuk simulasi JavaScript tanpa perangkat keras.
+
+## Baterai 1 × 18650
+
+- Gunakan satu sel Li-ion 4,2 V penuh. Pasang R1 100 kΩ dari positif baterai setelah sakelar dan sebelum boost ke GPIO4. Pasang R2 100 kΩ dan kapasitor 100 nF secara paralel dari GPIO4 ke GND bersama. Jangan sambungkan tegangan sel langsung ke GPIO4.
+- Firmware membaca ADC1 GPIO4 tiap 50 ms, mengambil median sembilan sampel, lalu meratakan pembacaan. Persentase adalah perkiraan tegangan berbeban, bukan pengukuran kapasitas atau status pengisian. Angka dapat berubah saat speaker aktif. Pembacaan di luar 2,0–4,4 V ditandai dengan tanda hubung. Gunakan rangkaian proteksi sel terpisah.
+- Tekan VOL+ dan VOL− bersamaan (selisih sekitar 0,1 detik atau kurang) untuk melihat persentase selama tiga detik di matriks. Lepaskan kedua tombol sebelum mengatur volume. Countdown tetap berjalan. Alarm akhir, kesalahan dan pembaruan firmware mendapat prioritas.
+- Header portal menampilkan persentase. Saat tegangan tersaring ≤3,50 V selama sepuluh pembacaan median (sekitar 4,5 detik), header menunjukkan baterai lemah dan matriks menggulir LOW BATTERY paling sering sekali per menit ketika siaga atau latihan sebelum pengingat. Peringatan hilang pada ≥3,60 V. Tidak ada suara tambahan.
+- Kalibrasi saat alat siaga. Masuk **Pengaturan → Pembaruan firmware → login administrator → Kalibrasi tegangan baterai**. Ukur tegangan di masukan R1 terhadap GND saat stabil, bukan di GPIO4. Masukkan nilai multimeter 2,500–4,250 V, misalnya 3,85, lalu simpan. Koreksi satu titik dibatasi ±20% dari rasio bawaan. Faktor tersimpan di NVS terpisah dan tidak dihapus oleh reset timer. Reset kalibrasi mengembalikan rasio 2:1. Kalibrasi tidak memerlukan upload firmware.
+- Untuk uji meja kirim `b` ke Serial Monitor 115200. Bandingkan pembacaan dengan multimeter. Uji kombinasi tombol, volume satuan dan tekan tahan, lalu pastikan kalibrasi bertahan setelah restart. Modul utama ada di `src/Battery.cpp` dan kurva estimasi di `include/Battery.h`.
 
 ## Pembaruan firmware melalui WiFi (OTA)
 
@@ -47,7 +56,7 @@ Firmware lama belum memiliki penerima OTA. Pemasangan versi ini melalui USB dipe
 
 ### Update berikutnya dari HP
 
-1. Salin paket `firmware/SIPORA_v1.0.0.bin` atau versi terbaru ke HP. Gunakan peramban biasa jika jendela captive portal tidak menyediakan pemilih berkas.
+1. Salin paket `firmware/SIPORA_v1.1.0.bin` atau versi terbaru ke HP. Gunakan peramban biasa jika jendela captive portal tidak menyediakan pemilih berkas.
 2. Saat alat siaga dan tidak sedang menguji audio, ketuk **Pengaturan → Pembaruan firmware**. Masukkan kata sandi administrator dan ketuk **Masuk**.
 3. Periksa versi, pilih berkas `.bin`, periksa nama dan ukuran, lalu ketuk **Update firmware**. Jaga daya dan WiFi tetap stabil. Jangan tutup halaman.
 4. Portal dan matriks menampilkan persentase. Alat mengunci tombol sesi dan perintah kontrol selama penulisan. Angka 100% muncul setelah validasi dan pemilihan slot boot berhasil.

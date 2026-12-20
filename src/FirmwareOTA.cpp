@@ -1,6 +1,7 @@
 #include "FirmwareOTA.h"
 #include "OtaPublicKey.h"
 #include "Devices.h"
+#include "Battery.h"
 #include "Portal.h"
 #include <esp_ota_ops.h>
 #include <mbedtls/base64.h>
@@ -115,6 +116,14 @@ int handle(WebServer &web,String &response) {
   if(reboot || session.phase!=Phase::Idle || audio::track()) return 409;
   if(route=="/ota/login") return writing ? 409 : login(web,response);
   if(!token.length() || token!=web.header("X-Admin")) return 401;
+  if(route=="/ota/calibrate") {
+    if(writing) return 409;
+    const String ref=web.arg("plain");
+    if(ref!="reset" && (ref.length()!=4 || String(ref.toInt())!=ref)) return 400;
+    if(!battery::calibrate(ref=="reset" ? 0 : ref.toInt())) return 400;
+    activity=millis();
+    return 200;
+  }
   if(route=="/ota/logout") {token="";return abortUpload(200);}
   if(route=="/ota/finish") return finish();
   if(route!="/ota/chunk") return 404;

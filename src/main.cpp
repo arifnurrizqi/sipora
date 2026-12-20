@@ -3,9 +3,10 @@
 #include "Devices.h"
 #include "Portal.h"
 #include "FirmwareOTA.h"
+#include "Battery.h"
 
 Session session;
-VolumeButton up(cfg::up), down(cfg::down);
+VolumeKeys volumeKeys;
 Button nextButton(cfg::next);
 const char *error = "ERROR AUDIO";
 
@@ -27,8 +28,9 @@ void setup() {
   Serial.begin(115200);
   const bool saved=loadSettings();
   session.config=&settings;
-  pinMode(up.pin, INPUT_PULLUP);
-  pinMode(down.pin, INPUT_PULLUP);
+  battery::begin();
+  pinMode(cfg::up, INPUT_PULLUP);
+  pinMode(cfg::down, INPUT_PULLUP);
   pinMode(nextButton.pin, INPUT_PULLUP);
   if (!screen::begin()) {
     error = "ERROR RTC";
@@ -50,21 +52,23 @@ void loop() {
     return;
   }
   const uint32_t now = millis();
+  battery::poll(now);
+  const auto action=volumeKeys.read(digitalRead(cfg::up)==LOW,digitalRead(cfg::down)==LOW,now);
+  if(action==VolumeAction::Battery) screen::showBattery();
   if (session.phase != Phase::Fault && session.phase != Phase::Done) {
     const auto event = audio::poll();
     if (event == audio::Event::Error) {
       session.phase = Phase::Fault;
       logEvent(error);
     } else {
-      const bool plus=up.step(digitalRead(up.pin)==LOW,now);
-      const bool minus=down.step(digitalRead(down.pin)==LOW,now);
-      if ((plus || minus) && !(up.stable && down.stable)) {
+      const bool plus=action==VolumeAction::Up, minus=action==VolumeAction::Down;
+      if (plus || minus) {
         const int level=audio::currentVolume();
         if ((plus && level<30) || (minus && level>0)) audio::volume(plus ? 1 : -1);
-        if (level!=audio::currentVolume() || now-(plus ? up : down).pressedAt<100) {
+        if (level!=audio::currentVolume() || now-(plus ? volumeKeys.up : volumeKeys.down).pressedAt<600) {
           screen::showVolume(audio::currentVolume());
           char line[48];
-          snprintf(line,sizeof line,"VOL%c GPIO%u = %d",plus?'+':'-',plus?up.pin:down.pin,audio::currentVolume());
+          snprintf(line,sizeof line,"VOL%c GPIO%u = %d",plus?'+':'-',plus?cfg::up:cfg::down,audio::currentVolume());
           logEvent(line);
         }
       }

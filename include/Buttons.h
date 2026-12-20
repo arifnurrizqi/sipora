@@ -40,3 +40,29 @@ struct VolumeButton : Button {
     return true;
   }
 };
+
+enum class VolumeAction { None, Up, Down, Battery };
+struct VolumeKeys {
+  VolumeButton up{cfg::up}, down{cfg::down};
+  bool combined=false;
+  VolumeAction pending=VolumeAction::None;
+  constexpr VolumeAction read(bool a, bool b, uint32_t now) {
+    const bool inc=up.step(a,now), dec=down.step(b,now);
+    if(combined) {
+      if(!a && !b && !up.stable && !down.stable) combined=false;
+      return VolumeAction::None;
+    }
+    if(up.stable && down.stable) {
+      combined=true;
+      pending=VolumeAction::None;
+      return VolumeAction::Battery;
+    }
+    if(inc || dec) pending=inc ? VolumeAction::Up : VolumeAction::Down;
+    if(pending==VolumeAction::None) return pending;
+    const auto &key=pending==VolumeAction::Up ? up : down;
+    if(key.stable && (now-key.pressedAt<160 || (a && b))) return VolumeAction::None;
+    const auto action=pending;
+    pending=VolumeAction::None;
+    return action;
+  }
+};

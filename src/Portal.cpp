@@ -9,6 +9,7 @@
 #include "Devices.h"
 #include "FirmwareOTA.h"
 #include "Version.h"
+#include "Battery.h"
 
 extern const char page[] asm("_binary_data_index_html_start");
 static WebServer web(80);
@@ -37,6 +38,8 @@ static void status() {
     (session.phase==Phase::Idle || session.phase==Phase::Intro ? session.duration() : 0));
   num("warning",session.phase==Phase::Running && session.warned);
   num("volume",audio::currentVolume()); num("track",audio::track());
+  num("battery",battery::percent()); num("lowBattery",battery::low());
+  num("batteryMv",battery::millivolts());
   num("brightness",settings.brightness); num("speed",settings.speed);
   num("hold",settings.hold); num("defaultVolume",settings.volume);
   num("heap",ESP.getFreeHeap()); num("uptime",millis()/1000);
@@ -245,7 +248,7 @@ void portalBegin() {
     }
     request();
   };
-  for(const char *path:{"/control","/ota/login","/ota/logout","/ota/chunk","/ota/finish"})
+  for(const char *path:{"/control","/ota/login","/ota/logout","/ota/chunk","/ota/finish","/ota/calibrate"})
     web.on(path,HTTP_POST,post);
   web.onNotFound([](){
     web.sendHeader("Location","http://192.168.4.1/");
@@ -260,6 +263,8 @@ void portalBegin() {
 void portalLoop() {
   if(Serial.available()) {
     const int ch=Serial.read();
+    if(ch=='b') Serial.printf("[Baterai] v%s GPIO%u %d mV level=%d%% rendah=%d\n",
+      SIPORA_VERSION,cfg::batteryPin,battery::millivolts(),battery::percent(),battery::low());
     if(ch=='t') Serial.printf("[SIPORA] fase=%d tahap=%u sisa=%lu trek=%d volume=%d GPIO0=%d GPIO1=%d NEXT=%d\n",
       int(session.phase),session.index+1,session.phase==Phase::Running ? (unsigned long)session.remaining(millis()) : 0UL,
       audio::track(),audio::currentVolume(),digitalRead(cfg::up),digitalRead(cfg::down),digitalRead(cfg::next));

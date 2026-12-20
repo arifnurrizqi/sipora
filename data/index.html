@@ -33,6 +33,8 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 @media(max-width:550px){article,.hero{padding:15px}#choices{grid-template-columns:1fr}.row{grid-template-columns:1fr 73px 66px;font-size:13px}nav button{font-size:13px}input{padding:9px 6px}}
 #otaCard{width:100%;margin-top:20px;text-align:left;padding:18px;border-radius:16px}
 #otaCard small{margin-top:4px;font-weight:400}
+#battery{font-size:14px;font-weight:650;text-align:right;color:#087368}
+#battery.low{color:#ab331e}#connection{text-align:right}
 #adminBox{position:fixed;inset:0;background:#092731aa;z-index:5;padding:18px;overflow:auto}
 #loginForm{max-width:390px;margin:12vh auto;background:white;padding:23px;border-radius:20px}
 #loginError,#otaNote{white-space:pre-line;overflow-wrap:anywhere}
@@ -41,7 +43,7 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 [hidden]{display:none!important}
 </style>
 <main>
-<header><div><strong>SIPORA</strong><small>Pengingat mobilisasi</small></div><div id="link" class="off">Menghubungkan…</div></header>
+<header><div><strong>SIPORA</strong><small>Pengingat mobilisasi</small></div><div id="connection"><div id="link" class="off">Menghubungkan…</div><div id="battery">Baterai —</div></div></header>
 <nav><button class="on">Dasbor</button><button>Pengaturan</button><button>Diagnostik</button><button>Riwayat</button></nav>
 <p id="msg" role="status"></p>
 <section>
@@ -94,7 +96,12 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <label>Pilih paket SIPORA (.bin)<input id="binary" type="file" accept=".bin"></label>
 <p id="otaNote" role="status"></p><progress id="otaBar" max="100" value="0"></progress>
 <small>Tetap terhubung ke WiFi SIPORA. Jangan matikan alat atau tutup halaman selama pembaruan.</small>
-<button id="update" class="primary" disabled>Update firmware</button></article></div>
+<button id="update" class="primary" disabled>Update firmware</button></article>
+<article><details id="calPanel"><summary>Kalibrasi tegangan baterai</summary>
+<p id="measured"></p><small>Ukur di sisi baterai sebelum divider saat tegangan stabil. Masukkan hasil multimeter dalam volt.</small>
+<form id="calForm"><label>Tegangan multimeter (V)<input id="reference" required inputmode="decimal" placeholder="Contoh 3,85"></label>
+<div class="grid"><button id="resetCal" type="button">Reset kalibrasi</button><button id="saveCal" class="selected">Simpan</button></div></form>
+<p id="calNote" role="status"></p></details></article></div>
 </main>
 <script>
 const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
@@ -157,6 +164,12 @@ function render(){
  $('startPanel').hidden=pendingStage===null;
  $('start').hidden=pendingStage!==null;
  put('link',online?'● Terhubung':'Terputus');$('link').className=online?'':'off';
+ const readable=online&&Number.isInteger(s.battery)&&s.battery>=0;
+ put('battery',readable?(s.lowBattery?'Baterai lemah · ':'Baterai ')+s.battery+'%':'Baterai —');
+ $('battery').className=readable&&s.lowBattery?'low':'';
+ $('saveCal').disabled=!idle||sending||calBusy;
+ $('resetCal').disabled=!idle||sending||calBusy;
+ if(admin)put('measured',online&&s.batteryMv?'Terbaca '+(s.batteryMv/1000).toFixed(3)+' V':'Tegangan belum terbaca');
  for(const id of ['edit','reset','sync','led','test']) $(id).disabled=!idle;
  $('stop').disabled=!(ok&&s.phase===0&&s.track);
  $('clear').disabled=!ok;
@@ -225,13 +238,33 @@ $('reset').onclick=()=>{if(confirm('Pulihkan timer dan pengaturan perangkat?'))s
 $('sync').onclick=()=>send('sync',Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60);
 $('test').onclick=()=>send('test',$('mp3').value);
 for(const id of ['stop','led','clear']) $(id).onclick=()=>send(id);
-let admin='',selectedFile=null,sending=false,expiry;
+let admin='',selectedFile=null,sending=false,expiry,calBusy=false;
+function renewAdmin(){
+ clearTimeout(expiry);
+ expiry=setTimeout(()=>{if(!sending){leaveAdmin();put('msg','Sesi administrator berakhir.')}},300000);
+}
+async function calibrate(reset){
+ if(!admin||calBusy||sending||!online||s.phase!==0||s.track)return;
+ const v=$('reference').value.trim().replace(',','.');
+ if(!reset&&(!/^\d(\.\d{1,3})?$/.test(v)||Number(v)<2.5||Number(v)>4.25)){
+  put('calNote','Masukkan 2,500 sampai 4,250 V.');return;
+ }
+ calBusy=true;render();
+ try{
+  await otaPost('calibrate',reset?'reset':String(Math.round(Number(v)*1000)));
+  renewAdmin();$('reference').value='';
+  put('calNote',reset?'Kalibrasi kembali ke rasio 2:1.':'Kalibrasi tersimpan.');
+ }catch(err){put('calNote',err.message)}
+ finally{calBusy=false;render()}
+}
+$('calForm').onsubmit=e=>{e.preventDefault();return calibrate(false)};
+$('resetCal').onclick=()=>calibrate(true);
 async function otaPost(path,body='',offset=0){
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);
  try{
   const r=await fetch('/ota/'+path,{method:'POST',signal:controller.signal,cache:'no-store',
    headers:{'X-SIPORA':'1','X-Admin':admin,'X-Offset':String(offset),'Content-Type':'text/plain'},body});
-  if(!r.ok)throw Error(({401:path==='login'?'Kata sandi salah.':'Silakan masuk kembali.',409:'Alat sedang digunakan atau urutan unggah berubah.',422:'Paket tidak sesuai atau tanda tangan tidak valid.',429:'Tunggu satu menit sebelum mencoba lagi.'})[r.status]||'Pembaruan gagal. Periksa koneksi dan paket.');
+  if(!r.ok)throw Error(({400:'Periksa divider dan hasil ukur. Koreksi maksimum 20%.',401:path==='login'?'Kata sandi salah.':'Silakan masuk kembali.',409:'Alat sedang digunakan atau urutan unggah berubah.',422:'Paket tidak sesuai atau tanda tangan tidak valid.',429:'Tunggu satu menit sebelum mencoba lagi.'})[r.status]||'Permintaan gagal. Periksa koneksi.');
   return await r.json();
  }finally{clearTimeout(timeout)}
 }
@@ -252,7 +285,8 @@ $('loginForm').onsubmit=async e=>{
  try{
   const reply=await otaPost('login',$('adminPass').value);
   if(!reply.token)throw Error('Sesi tidak valid.');
-  admin=reply.token;expiry=setTimeout(()=>{if(!sending){leaveAdmin();put('msg','Sesi administrator berakhir.')}},300000);
+  admin=reply.token;renewAdmin();
+  $('calPanel').open=false;$('reference').value='';put('calNote','');render();
   $('adminBox').hidden=true;document.querySelector('nav').hidden=true;
   document.querySelectorAll('section').forEach(p=>p.hidden=true);
   $('updatePage').hidden=false;$('otaBar').value=0;put('otaNote','Gunakan paket bertanda tangan dari folder firmware.');
@@ -268,8 +302,9 @@ $('binary').onchange=()=>{
  put('otaNote',selectedFile?f.name+' · '+Math.ceil(f.size/1024)+' KiB':'Pilih file .bin sesuai ukuran slot.');render();
 };
 $('update').onclick=async()=>{
- if(!selectedFile||!admin||sending||!online||s.phase!==0||s.track)return;
+ if(!selectedFile||!admin||sending||calBusy||!online||s.phase!==0||s.track)return;
  sending=true;seq++;clearTimeout(expiry);$('binary').disabled=$('backSettings').disabled=$('update').disabled=true;
+ $('saveCal').disabled=$('resetCal').disabled=true;
  try{
   const f=selectedFile;
   for(let pos=0;pos<f.size;pos+=4096){

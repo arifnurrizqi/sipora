@@ -4,6 +4,7 @@
 #include <SPI.h>
 #include <MD_Parola.h>
 #include "Devices.h"
+#include "Battery.h"
 
 namespace screen {
 static MD_Parola matrix(MD_MAX72XX::FC16_HW, cfg::data, cfg::clk, cfg::cs, 4);
@@ -16,7 +17,22 @@ static uint32_t testAt;
 static bool testing, refresh;
 static uint32_t volumeAt;
 static bool showingVolume;
+static bool showingBattery, lowMessage;
+static uint32_t batteryAt, lowAt;
+static bool lowShown;
+void showBattery() {
+  showingVolume=testing=lowMessage=false;
+  showingBattery=true;
+  batteryAt=millis();
+  const int level=battery::percent();
+  if(level>=0) snprintf(digits,sizeof digits,"%d%%",level);
+  else strcpy(digits,"--%");
+  matrix.displayClear();
+  matrix.setTextAlignment(PA_CENTER);
+  matrix.print(digits);
+}
 void progress(int percent) {
+  showingBattery=lowMessage=false;
   showingVolume=testing=false;
   snprintf(digits,sizeof digits,"%d%%",percent);
   matrix.displayClear();
@@ -24,6 +40,7 @@ void progress(int percent) {
   matrix.print(digits);
 }
 void showVolume(int level) {
+  showingBattery=lowMessage=false;
   showingVolume=true;
   volumeAt=millis();
   snprintf(digits,sizeof digits,"V%02d",level);
@@ -35,6 +52,7 @@ uint32_t clockTime() { return rtc.now().unixtime(); }
 void sync(uint32_t epoch) { rtc.adjust(DateTime(epoch)); }
 void apply() { matrix.setIntensity(settings.brightness); refresh=true; }
 void test() {
+  showingBattery=lowMessage=false;
   testing=true;
   testAt=millis();
   matrix.displayClear();
@@ -80,12 +98,31 @@ void render(const Session &s, uint32_t now, const char *error) {
   static uint32_t since = 0, sampled = 0;
   static bool scrolling = false;
   static int last = -1;
+  if(showingBattery) {
+    if(now-batteryAt<3000 && s.phase!=Phase::Fault && s.phase!=Phase::Beep) return;
+    showingBattery=false;
+    refresh=true;
+  }
   if (showingVolume) {
     if (now-volumeAt<1000 && s.phase!=Phase::Fault && s.phase!=Phase::Done) return;
     showingVolume=false;
     refresh=true;
   }
   if (testing && s.phase == Phase::Idle && now-testAt<2000) return;
+  const bool canNotify=s.phase==Phase::Idle || (s.phase==Phase::Running && !s.warned);
+  if(!battery::low()) lowShown=false;
+  if(lowMessage) {
+    if(canNotify && battery::low() && !matrix.displayAnimate()) return;
+    lowMessage=false;
+    refresh=true;
+  }
+  if(canNotify && battery::low() && (!lowShown || now-lowAt>=60000)) {
+    lowAt=now;
+    lowMessage=lowShown=true;
+    matrix.displayClear();
+    matrix.displayScroll("LOW BATTERY",PA_LEFT,PA_SCROLL_LEFT,35);
+    return;
+  }
   const bool changed = refresh || testing || previous != s.phase || index != s.index;
   const bool alternate = s.phase == Phase::Idle || s.phase == Phase::Running;
   testing=refresh=false;

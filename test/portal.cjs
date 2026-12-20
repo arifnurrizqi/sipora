@@ -14,7 +14,7 @@ const state={phase:0,index:0,clock:1,volume:15,track:0,logs:[],left:60,capacity:
  rows:Array.from({length:6},(_,i)=>['Tahap '+(i+1),60,15])};
 let offline=false,post;
 const nav=element(),tabs=[element(),element(),element(),element()],chunks=[];
-let finished=false;
+let finished=false,calibration;
 const ctx=vm.createContext({document:{getElementById:id=>elements[id],createElement:element,
  querySelector:()=>nav,querySelectorAll:q=>q==='nav button'?tabs:[]},window:{scrollTo(){}},btoa,Option:function(){},AbortController,URLSearchParams,setTimeout(){},clearTimeout(){},
  fetch:async(url,opts)=>{
@@ -22,6 +22,7 @@ const ctx=vm.createContext({document:{getElementById:id=>elements[id],createElem
   if(url.startsWith('/ota/')){
     if(url==='/ota/login')return {ok:opts.body==='test-only',status:401,json:async()=>({token:'mock-session'})};
     assert.equal(opts.headers['X-Admin'],'mock-session');
+    if(url==='/ota/calibrate')calibration=opts.body;
     if(url==='/ota/chunk'){
       assert.equal(Number(opts.headers['X-Offset']),chunks.length*4096);
       chunks.push(Buffer.from(opts.body,'base64'));
@@ -60,6 +61,10 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
  offline=true;await ctx.request();assert.equal(elements.timer.textContent,'--:--');
  offline=false;state.phase=0;await ctx.request();assert.equal(elements.edit.disabled,false);
  assert.equal(elements.otaCard.disabled,false);
+ state.battery=9;state.batteryMv=3470;state.lowBattery=true;await ctx.request();
+ assert.equal(elements.battery.textContent,'Baterai lemah · 9%');
+ state.battery=72;state.batteryMv=3920;state.lowBattery=false;await ctx.request();
+ assert.equal(elements.battery.textContent,'Baterai 72%');
  elements.otaCard.click();
  const event={preventDefault(){}};
  elements.adminPass.value='bad';
@@ -68,6 +73,11 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
  elements.adminPass.value='test-only';
  await elements.loginForm.onsubmit(event);
  assert.equal(elements.updatePage.hidden,false);
+ elements.reference.value='5';await elements.calForm.onsubmit(event);
+ assert.equal(calibration,undefined);
+ elements.reference.value='3,85';await elements.calForm.onsubmit(event);
+ assert.equal(calibration,'3850');
+ await elements.resetCal.onclick();assert.equal(calibration,'reset');
  const file=new Blob([Buffer.alloc(8500,42)]);
  file.name='test.bin';elements.binary.files=[file];elements.binary.onchange();
  await elements.update.onclick();

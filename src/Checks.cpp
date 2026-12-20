@@ -1,5 +1,19 @@
 // Pengujian saat kompilasi, tanpa memakai RAM board.
 #include "Buttons.h"
+#include "Battery.h"
+constexpr bool batteryKeys() {
+  VolumeKeys keys;
+  using A=VolumeAction;
+  return keys.read(true,false,0)==A::None && keys.read(true,false,35)==A::None &&
+    keys.read(true,true,110)==A::None && keys.read(true,true,145)==A::Battery &&
+    keys.read(true,true,800)==A::None && keys.read(false,true,900)==A::None &&
+    keys.read(false,true,1200)==A::None && keys.read(false,false,1250)==A::None &&
+    keys.read(false,false,1290)==A::None && keys.read(false,true,1300)==A::None &&
+    keys.read(false,true,1340)==A::None && keys.read(false,true,1460)==A::Down;
+}
+static_assert(batteryKeys(),"Kombinasi tombol baterai gagal");
+static_assert(battery::estimate(4200)==100 && battery::estimate(3780)==50 &&
+              battery::estimate(3500)==10 && battery::estimate(0)==-1,"Skala baterai gagal");
 #include "Playback.h"
 
 constexpr bool testPlayback() {
