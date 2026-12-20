@@ -8,6 +8,8 @@
 namespace screen {
 static MD_Parola matrix(MD_MAX72XX::FC16_HW, cfg::data, cfg::clk, cfg::cs, 4);
 static RTC_DS3231 rtc;
+static char rtcInfo[96] = "Belum diperiksa";
+const char *rtcDiagnostic() { return rtcInfo; }
 static char digits[8];
 
 static uint32_t testAt;
@@ -27,10 +29,32 @@ bool begin() {
   apply();
   matrix.setTextAlignment(PA_CENTER);
   matrix.print("BOOT");
-  Wire.begin(cfg::sda, cfg::scl);
-  if (!rtc.begin()) return false;
-  if (rtc.lostPower()) rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
-  return true;
+  delay(1000);  // Sama dengan urutan boot pada program uji RTC.
+  bool busReady = false;
+  for (int attempt = 1; attempt <= 5; ++attempt) {
+    if (attempt > 1) delay(250);
+    if (!busReady) busReady = Wire.begin(cfg::sda, cfg::scl, 100000);
+    if (!busReady) {
+      snprintf(rtcInfo, sizeof rtcInfo, "Wire.begin gagal (SDA %u, SCL %u)", cfg::sda, cfg::scl);
+    } else {
+      Wire.beginTransmission(0x68);
+      const uint8_t result = Wire.endTransmission();
+      if (result != 0) {
+        snprintf(rtcInfo, sizeof rtcInfo, "0x68 gagal, kode %u | SDA %u=%d SCL %u=%d",
+                 result, cfg::sda, digitalRead(cfg::sda), cfg::scl, digitalRead(cfg::scl));
+      } else if (!rtc.begin(&Wire)) {
+        snprintf(rtcInfo, sizeof rtcInfo, "0x68 merespons, inisialisasi RTClib gagal");
+      } else {
+        snprintf(rtcInfo, sizeof rtcInfo, "0x68 terdeteksi pada percobaan %d", attempt);
+        Serial.printf("[RTC] %s\n", rtcInfo);
+        if (rtc.lostPower()) rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+        matrix.displayClear();
+        return true;
+      }
+    }
+    Serial.printf("[RTC %d/5] %s\n", attempt, rtcInfo);
+  }
+  return false;
 }
 
 void render(const Session &s, uint32_t now, const char *error) {

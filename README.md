@@ -5,7 +5,7 @@ Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. S
 ## Portal lokal
 
 1. Build dan Upload firmware dari PlatformIO. Halaman `data/index.html` disertakan dalam firmware. Tidak perlu Upload Filesystem.
-2. Buka Serial Monitor USB native pada 115200 baud dan kirim karakter `?`. Alat menampilkan SSID dan kata sandi unik. Simpan kata sandi secara pribadi. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
+2. Kata sandi awal hotspot adalah `sipora123`. Saat pertama kali memperbarui konfigurasi versi 1, kata sandi lama diganti sekali tanpa mengubah timer. Kirim `?` melalui Serial Monitor USB 115200 untuk melihat kredensial tersimpan. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
 3. Hubungkan HP ke WiFi SIPORA, pilih tetap terhubung tanpa internet, lalu buka http://192.168.4.1/ jika portal tidak muncul otomatis. Hotspot aktif selama perangkat menyala.
 4. Saat siaga, buka Pengaturan. Isi MM:SS (00:02 sampai 99:59) dan sisa waktu pengingat dalam detik (minimal 1 dan kurang dari durasi). Pilih Demo atau salin tahap pertama bila perlu. Tekan Simpan. Pengaturan tersimpan di NVS. Volume di Dasbor hanya mengatur suara saat ini.
 5. Perubahan nama dan kata sandi hotspot berlaku setelah alat dinyalakan ulang. Pemulihan bawaan mempertahankan kata sandi. Hindari memutus daya selama sesi.

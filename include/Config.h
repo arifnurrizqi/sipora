@@ -3,7 +3,7 @@
 
 namespace cfg {
 constexpr uint8_t up = 0, down = 1, next = 3;
-constexpr uint8_t sda = 4, scl = 5, clk = 6, data = 7, cs = 10;
+constexpr uint8_t sda = 8, scl = 9, clk = 6, data = 7, cs = 10;
 constexpr uint8_t rx = 20, tx = 21;  // Dari sisi ESP32-C3
 constexpr uint8_t volume = 15;
 constexpr uint16_t beep = 13;

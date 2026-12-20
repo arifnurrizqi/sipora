@@ -13,6 +13,7 @@ Event poll();
 }
 
 namespace screen {
+const char *rtcDiagnostic();
 uint32_t clockTime();
 void sync(uint32_t epoch);
 void test();

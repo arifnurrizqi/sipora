@@ -40,6 +40,7 @@ static void status() {
   num("buttons",(!digitalRead(cfg::up)) | ((!digitalRead(cfg::down))<<1) | ((!digitalRead(cfg::next))<<2));
   num("audio",audioOK && session.phase!=Phase::Fault);
   num("clock",rtcOK ? screen::clockTime() : 0);
+  cJSON_AddStringToObject(j,"rtcInfo",screen::rtcDiagnostic());
   num("restart",networkChanged);
   cJSON_AddStringToObject(j,"ssid",settings.ssid);
   cJSON_AddStringToObject(j,"live",liveSsid.c_str());

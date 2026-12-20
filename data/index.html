@@ -148,7 +148,7 @@ function render(){
  put('start',p===4?'Konfirmasi ke tahap '+(i+2):p===5?'Nyalakan ulang untuk sesi baru':p===6?'Periksa perangkat':p===0?(s.track?'Uji audio berlangsung':'Mulai tahap '+(i+1)):'Sesi berlangsung');
  if(!drag){$('volume').value=s.volume;put('level',s.volume+' / 30')}
  put('logs',s.logs.join('\n')||'Belum ada aktivitas');
- put('health',['RTC DS3231   '+(s.clock?'Terdeteksi':'Gagal'),'DFPlayer     '+(s.audio?'Siap':s.clock?'Gangguan':'Belum diuji'),
+ put('health',['RTC DS3231   '+(s.clock?'Terdeteksi':'Gagal'),s.rtcInfo,'DFPlayer     '+(s.audio?'Siap':s.clock?'Gangguan':'Belum diuji'),
  'Hotspot      '+s.live+' · '+s.clients+' klien','Heap bebas   '+Math.round(s.heap/1024)+' KB','Waktu aktif  '+fmt(s.uptime),
  'Tombol aktif '+(['VOL+','VOL−','NEXT'].filter((_,i)=>s.buttons&(1<<i)).join(', ')||'—')].join('\n'));
 }
