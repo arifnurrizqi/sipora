@@ -8,7 +8,12 @@ static int level = cfg::volume;
 static uint16_t active = 0;
 static uint32_t sent = 0;
 
+int currentVolume() { return level; }
+int track() { return active; }
+void stop() { player.stop(); active=0; }
+
 bool begin() {
+  level=settings.volume;
   Serial1.begin(9600, SERIAL_8N1, cfg::rx, cfg::tx);
   if (!player.begin(Serial1, true, true)) return false;
   // Setelah verifikasi kartu, gunakan mode tanpa ACK tanpa reset kedua.
@@ -41,7 +46,7 @@ Event poll() {
     const int value = player.read();
     if (type == DFPlayerCardRemoved || type == DFPlayerError || type == WrongStack) {
       Serial.printf("DFPlayer error %d (%d)\n", type, value);
-      player.stop();
+      stop();
       return Event::Error;
     }
     // Abaikan notifikasi ganda dari trek sebelumnya saat transisi.
@@ -53,7 +58,7 @@ Event poll() {
     }
   }
   if (active && millis() - sent > (active == cfg::beep ? 15000UL : 300000UL)) {
-    player.stop();
+    stop();
     return Event::Error;
   }
   return Event::None;

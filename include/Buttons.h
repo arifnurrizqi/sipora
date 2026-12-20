@@ -7,7 +7,7 @@ struct Button {
   uint32_t changed = 0, pressedAt = 0;
   constexpr explicit Button(uint8_t gpio) : pin(gpio) {}
 
-  constexpr Key update(bool pressed, uint32_t now) {
+  constexpr Key update(bool pressed, uint32_t now, uint16_t holdMs = 2000) {
     if (pressed != raw) {
       raw = pressed;
       changed = now;
@@ -19,9 +19,9 @@ struct Button {
         held = false;
         return Key::Press;
       }
-      if (!held) return changed - pressedAt >= 2000 ? Key::Hold : Key::Tap;
+      if (!held) return changed - pressedAt >= holdMs ? Key::Hold : Key::Tap;
     }
-    if (stable && raw && !held && now - pressedAt >= 2000) {
+    if (stable && raw && !held && now - pressedAt >= holdMs) {
       held = true;
       return Key::Hold;
     }

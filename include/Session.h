@@ -1,10 +1,13 @@
 #pragma once
-#include "Config.h"
+#include "Settings.h"
 
 enum class Phase { Idle, Intro, Running, Beep, Confirm, Done, Fault };
 enum class Key { None, Press, Tap, Hold };
 
 struct Session {
+  const Settings *config = nullptr;
+  constexpr uint16_t duration() const { return config ? config->duration[index] : stage().seconds; }
+  constexpr uint16_t threshold() const { return config ? config->warning[index] : stage().warningSeconds; }
   Phase phase = Phase::Idle;
   unsigned index = 0;
   uint32_t started = 0;
@@ -13,7 +16,7 @@ struct Session {
   constexpr const cfg::Stage &stage() const { return cfg::stages[index]; }
   constexpr uint32_t remaining(uint32_t now) const {
     const uint32_t elapsed = (now - started) / 1000;
-    return elapsed >= stage().seconds ? 0 : stage().seconds - elapsed;
+    return elapsed >= duration() ? 0 : duration() - elapsed;
   }
 
   // Nilai kembali adalah nomor audio baru. Nol berarti tidak ada perintah.
@@ -36,7 +39,7 @@ struct Session {
           phase = Phase::Beep;
           return cfg::beep;
         }
-        if (!warned && remaining(now) <= stage().warningSeconds) {
+        if (!warned && remaining(now) <= threshold()) {
           warned = true;
           return stage().warning;
         }

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SIPORA · Mobilisasi</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef3f4;color:#142e36;font:15px/1.5 system-ui,sans-serif}
+main{margin:auto;max-width:920px;padding:18px 16px 60px}header,nav,.line{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin:6px 0 20px}strong{font-size:23px;letter-spacing:2px}strong:before{content:'✚';color:#068577;margin-right:9px}
+small,label{display:block;color:#526971;font-size:13px}#link{color:#087368;font-weight:650}#link.off,#msg{color:#a63624}
+button,input,select{font:inherit;color:inherit;border:1px solid #cddbdd;border-radius:10px;background:white;padding:10px;min-width:0}
+button{cursor:pointer;font-weight:600;min-height:44px}button:disabled{opacity:.45;cursor:default}
+nav{gap:3px;border-bottom:1px solid #cad8da;margin-bottom:18px;overflow:auto}
+nav button{border:0;background:none;border-radius:0;font-size:14px;padding:10px 5px;flex:1}
+nav .on{color:#00796c;border-bottom:3px solid}
+article{border:1px solid #dbe4e6;border-radius:18px;padding:20px;background:white;margin-bottom:14px}
+.hero{color:#e4f6f2;background:#102c33;border:0;padding:24px;--led:#ffc169}
+.hero small{color:#afd1cd}.hero b{color:#75e2c9}
+#matrix{overflow:hidden;background:radial-gradient(#294345 1px,transparent 1.5px) 0 0/5px 5px,#081c21;border-radius:10px;margin:20px 0 12px;padding:13px 0;color:var(--led);font:bold 19px monospace;letter-spacing:2px}
+#scroll{white-space:nowrap;display:inline-block;padding-left:100%;animation:run 13s linear infinite}
+@keyframes run{to{transform:translateX(-100%)}}
+#timer{font:600 clamp(54px,10vw,82px)/1.3 monospace;letter-spacing:-3px}
+progress{width:100%;height:10px;accent-color:#56d8bd;margin:10px 0 18px}
+.primary,.selected{background:#00776b;color:white;border-color:transparent}.primary{width:100%;margin-top:12px}
+.hero button{background:#77e4ca;color:#102c33;border:0;width:100%}
+h2{font-size:18px;margin:0 0 12px}p{margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#choices button{text-align:left;font-size:14px;display:flex;gap:9px;align-items:center}
+#choices span{font-size:20px;font-weight:400}
+input,select{width:100%;margin:4px 0;color:#142e36;accent-color:#00776b}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.row{display:grid;grid-template-columns:1fr 90px 84px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #edf1f2;font-size:14px}
+#msg{position:sticky;top:5px;z-index:2;background:#fff3db;border-radius:10px;padding:10px}#msg:empty{display:none}
+pre{font:14px/1.8 monospace;white-space:pre-wrap}
+@media(max-width:550px){article,.hero{padding:15px}#choices{grid-template-columns:1fr}.row{grid-template-columns:1fr 73px 66px;font-size:13px}nav button{font-size:13px}input{padding:9px 6px}}
+</style>
+<main>
+<header><div><strong>SIPORA</strong><small>Pengingat mobilisasi</small></div><div id="link" class="off">Menghubungkan…</div></header>
+<nav><button class="on">Dasbor</button><button>Pengaturan</button><button>Diagnostik</button><button>Riwayat</button></nav>
+<p id="msg" role="status"></p>
+<section>
+<article class="hero">
+<div class="line"><b id="phase">Menunggu alat</b><span id="clock">--:--:--</span></div>
+<div id="matrix"><span id="scroll">SIPORA</span></div>
+<div class="line"><div><small id="caption">Sisa waktu</small><div id="timer">--:--</div></div><div><small>Tahap</small><b id="number">– / 6</b><small id="track"></small></div></div>
+<progress id="bar" max="100" value="0"></progress>
+<button id="start" disabled>Mulai mobilisasi</button>
+</article>
+<article><h2>Pilih tahap awal</h2><div class="grid" id="choices"></div></article>
+<article><div class="line"><b>Volume speaker</b><output id="level"></output></div>
+<input aria-label="Volume" type="range" min="0" max="30" id="volume" disabled>
+<label>Warna simulasi LED<select id="color"><option value="#ffc169">Amber</option><option value="#72ecbb">Hijau</option><option value="#ff8279">Merah</option></select></label></article>
+</section>
+<section hidden>
+<small id="lock"></small>
+<form id="form"><fieldset id="edit" disabled>
+<article><h2>Timer mobilisasi</h2>
+<div class="grid"><button type="button" id="demo">Demo · 1 menit</button><button type="button" id="copy">Samakan dengan tahap 1</button></div>
+<p id="preset"></p><div class="row"><b>Tahap</b><b>MM:SS</b><b>Sisa (dtk)</b></div>
+<div id="rows"></div><p id="total"></p>
+<small>Sisa adalah waktu pengingat sebelum alarm. Total tidak termasuk pembuka, beep, dan konfirmasi.</small></article>
+<article><h2>Perangkat</h2><div id="fields" class="grid"></div>
+<label>Nama hotspot<input id="ssid" required maxlength="32"></label>
+<label>Kata sandi baru · kosongkan jika tetap<input id="password" type="password" minlength="8" maxlength="63" autocomplete="new-password"></label>
+<small>Gunakan karakter ASCII. Perubahan hotspot berlaku setelah alat dinyalakan ulang.</small>
+<button class="primary">Simpan pengaturan</button></article></fieldset></form>
+<div class="line"><button id="reload">Muat ulang</button><button id="reset" disabled>Pulihkan bawaan</button></div>
+</section>
+<section hidden>
+<article><h2>Kondisi perangkat</h2><pre id="health"></pre><div class="grid">
+<button id="sync" disabled>Samakan jam HP</button><button id="led" disabled>Uji matriks</button></div></article>
+<article><h2>Uji DFPlayer</h2><select id="mp3" aria-label="Rekaman"></select>
+<div class="grid"><button id="test" disabled>Putar</button><button id="stop" disabled>Hentikan uji</button></div>
+<small>Uji saat siaga. Tunggu rekaman selesai atau hentikan uji sebelum memulai sesi.</small></article></section>
+<section hidden><article><div class="line"><h2>Aktivitas</h2><button id="clear" disabled>Bersihkan</button></div>
+<small>16 peristiwa terakhir sejak alat menyala, terbaru di atas.</small><pre id="logs"></pre></article></section>
+</main>
+<script>
+const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
+const pad=n=>String(n).padStart(2,'0'), fmt=n=>pad(Math.floor(n/60))+':'+pad(n%60);
+const names=['Napas dan pergelangan kaki','Setengah duduk','Miring kanan dan kiri','Duduk bersandar dan di tepi tempat tidur','Berdiri mandiri','Berjalan perlahan'];
+const fields={brightness:['Kecerahan LED',0,15],speed:['Jeda geser LED (ms)',15,100],defaultVolume:['Volume awal',0,30],hold:['Tahan NEXT (ms)',1000,5000]};
+let s,online=false,busy=false,dirty=false,seq=0,drag=false;
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+ document.querySelectorAll('section').forEach((p,k)=>p.hidden=k!==i);
+ document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+});
+names.forEach((name,i)=>{
+ const b=document.createElement('button');b.innerHTML='<span>'+pad(i+1)+'</span>'+name;
+ b.disabled=true;b.onclick=()=>send('select',i);$('choices').append(b);
+ $('rows').insertAdjacentHTML('beforeend','<div class="row"><label for="d'+i+'">'+(i+1)+'. '+name+'</label><input required maxlength="5" placeholder="MM:SS" id="d'+i+'"><input aria-label="Pengingat tahap '+(i+1)+'" required type="number" min="1" max="5998" id="w'+i+'"></div>');
+});
+for(const [id,[label,min,max]] of Object.entries(fields))
+ $('fields').insertAdjacentHTML('beforeend','<label>'+label+'<input required type="number" id="'+id+'" min="'+min+'" max="'+max+'"></label>');
+for(let n=1;n<=13;n++) $('mp3').add(new Option('00'+pad(n)+'.mp3 · '+(n<7?'Pembuka '+n:n<13?'Pengingat '+(n-6):'Alarm'),n));
+function parseTime(v){
+ if(!/^\d{1,2}:[0-5]\d$/.test(v)) return -1;
+ const [m,t]=v.split(':').map(Number);return m*60+t;
+}
+function timers(){
+ let total=0,data={},demo=true;
+ for(let i=0;i<6;i++){
+  const d=parseTime($('d'+i).value),w=Number($('w'+i).value);
+  if(d<2 || !Number.isInteger(w) || w<1 || w>=d){
+   put('total','Periksa tahap '+(i+1)+'. Gunakan MM:SS dan pengingat lebih pendek dari durasi.');return null;
+  }
+  total+=d;data['d'+i]=d;data['w'+i]=w;demo=demo&&d===60&&w===15;
+ }
+ put('preset',demo?'Mode demo':'Mode kustom');put('total','Total enam tahap · '+fmt(total));return data;
+}
+function loadForm(){
+ s.rows.forEach((r,i)=>{$('d'+i).value=fmt(r[1]);$('w'+i).value=r[2]});
+ for(const k of [...Object.keys(fields),'ssid']) $(k).value=s[k];
+ $('password').value='';dirty=false;timers();
+}
+$('form').oninput=()=>{dirty=true;timers()};
+$('reload').onclick=()=>{if(s)loadForm()};
+for(const id of ['copy','demo']) $(id).onclick=()=>{
+ for(let i=0;i<6;i++){
+  $('d'+i).value=id==='demo'?'01:00':$('d0').value;
+  $('w'+i).value=id==='demo'?15:$('w0').value;
+ }
+ dirty=true;timers();
+};
+$('form').onsubmit=e=>{
+ e.preventDefault();const data=timers();if(!data)return;
+ for(const k of [...Object.keys(fields),'ssid','password']) data[k]=$(k).value;
+ send('save','',data);
+};
+function render(){
+ const ok=online&&!busy, idle=ok&&s.phase===0&&!s.track;
+ put('link',online?'● Terhubung':'Terputus');$('link').className=online?'':'off';
+ for(const id of ['edit','reset','sync','led','test']) $(id).disabled=!idle;
+ $('stop').disabled=!(ok&&s.phase===0&&s.track);
+ $('clear').disabled=!ok;
+ $('volume').disabled=!ok||s.phase>=5;
+ $('start').disabled=!(idle||(ok&&s.phase===4));
+ [...$('choices').children].forEach((b,i)=>{b.disabled=!idle;b.classList.toggle('selected',s&&s.index===i)});
+ if(!online){put('timer','--:--');put('phase','Tidak terhubung');put('clock','--:--:--');return}
+ const p=s.phase,i=s.index;
+ put('lock',s.restart?'Nyalakan ulang setelah sesi untuk menerapkan perubahan hotspot.':idle?'Pengaturan tersedia saat siaga.':'Pengaturan terkunci selama sesi atau uji audio.');
+ put('phase',s.warning?'Pengingat':['Siaga','Pembukaan','Aktif','Alarm','Konfirmasi','Selesai','Gangguan'][p]);
+ put('clock',s.clock?new Date(s.clock*1000).toISOString().slice(11,19):'RTC bermasalah');
+ const title=p===4?'KONFIRMASI':p===5?'SELESAI':p===6?(s.clock?'ERROR AUDIO':'ERROR RTC'):s.rows[i][0];
+ if($('scroll').textContent!==title)put('scroll',title);
+ $('scroll').style.animationDuration=(s.speed*(title.length*6+32)/1000)+'s';
+ put('number',(i+1)+' / 6');put('track',s.track?'MP3 00'+pad(s.track):'');
+ put('timer',fmt(s.left));put('caption',p<2?'Durasi tahap':'Sisa waktu');
+ $('bar').value=100*(1-s.left/s.rows[i][1]);
+ put('start',p===4?'Konfirmasi ke tahap '+(i+2):p===5?'Nyalakan ulang untuk sesi baru':p===6?'Periksa perangkat':p===0?(s.track?'Uji audio berlangsung':'Mulai tahap '+(i+1)):'Sesi berlangsung');
+ if(!drag){$('volume').value=s.volume;put('level',s.volume+' / 30')}
+ put('logs',s.logs.join('\n')||'Belum ada aktivitas');
+ put('health',['RTC DS3231   '+(s.clock?'Terdeteksi':'Gagal'),'DFPlayer     '+(s.audio?'Siap':s.clock?'Gangguan':'Belum diuji'),
+ 'Hotspot      '+s.live+' · '+s.clients+' klien','Heap bebas   '+Math.round(s.heap/1024)+' KB','Waktu aktif  '+fmt(s.uptime),
+ 'Tombol aktif '+(['VOL+','VOL−','NEXT'].filter((_,i)=>s.buttons&(1<<i)).join(', ')||'—')].join('\n'));
+}
+async function request(action,value,extra){
+ const n=++seq,ctrl=new AbortController(),timeout=setTimeout(()=>ctrl.abort(),4000);
+ try{
+  const opts={signal:ctrl.signal,cache:'no-store'};
+  if(action)Object.assign(opts,{method:'POST',headers:{'X-SIPORA':'1'},body:new URLSearchParams({action,value,index:s.index,...extra})});
+  const res=await fetch(action?'/control':'/status',opts),state=await res.json();
+  if(n!==seq)return;
+  if(!state.rows)throw Error();
+  if(!online)put('msg','');
+  s=state;online=true;
+  if(res.ok&&['save','reset'].includes(action))dirty=false;
+  if(!dirty&&document.activeElement?.closest('form')==null)loadForm();
+  if(action&&res.ok&&['save','reset'].includes(action))loadForm();
+  if(action)put('msg',res.ok?(['save','reset'].includes(action)?'Pengaturan tersimpan.'+(s.restart?' Nyalakan ulang untuk menerapkan hotspot.':''):''):res.status===409?'Status berubah. Periksa tahap aktif.':res.status===400?'Periksa nilai pengaturan.':'Gagal menyimpan pengaturan.');
+ }catch(e){if(n===seq){online=false;put('msg','Sambungkan kembali ke hotspot alat. Periksa status sebelum mengulang perintah.')}}finally{
+  clearTimeout(timeout);if(n===seq){busy=false;render()}
+ }
+}
+function send(action,value='',extra={}){
+ if(!online||busy)return;
+ busy=true;render();return request(action,value,extra);
+}
+$('start').onclick=()=>{if(s.phase===4)send('confirm');else if(confirm('Mulai '+s.rows[s.index][0]+'?'))send('start')};
+$('volume').oninput=e=>{drag=true;put('level',e.target.value+' / 30')};
+$('volume').onchange=e=>{drag=false;send('volume',e.target.value)};
+$('color').onchange=e=>document.querySelector('.hero').style.setProperty('--led',e.target.value);
+$('reset').onclick=()=>{if(confirm('Pulihkan timer, nama hotspot dan pengaturan awal? Kata sandi tetap.'))send('reset')};
+$('sync').onclick=()=>send('sync',Math.floor(Date.now()/1000)-new Date().getTimezoneOffset()*60);
+$('test').onclick=()=>send('test',$('mp3').value);
+for(const id of ['stop','led','clear']) $(id).onclick=()=>send(id);
+async function poll(){if(!busy)await request();setTimeout(poll,800)}
+poll();
+</script></html>

@@ -47,3 +47,18 @@ constexpr bool testSession() {
 
 static_assert(testButtons(), "Debounce atau tahan 2 detik gagal");
 static_assert(testSession(), "Urutan sesi gagal");
+
+constexpr bool customTimer() {
+  Settings custom;
+  custom.duration[3]=600;
+  custom.warning[3]=30;
+  Session s;
+  s.config=&custom;
+  s.index=3;
+  s.update(0,Key::Hold,false);
+  s.update(7000,Key::None,true);
+  return s.remaining(7000)==600 && !s.update(576999,Key::Tap,false) &&
+    s.update(577000,Key::None,false)==10 &&
+    s.update(607000,Key::None,false)==13;
+}
+static_assert(customTimer(), "Timer kustom gagal");

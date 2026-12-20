@@ -2,6 +2,9 @@
 #include "Session.h"
 
 namespace audio {
+int currentVolume();
+int track();
+void stop();
 bool begin();
 void volume(int delta);
 void play(uint16_t track);
@@ -10,6 +13,10 @@ Event poll();
 }
 
 namespace screen {
+uint32_t clockTime();
+void sync(uint32_t epoch);
+void test();
+void apply();
 bool begin();
 void render(const Session &session, uint32_t now, const char *error);
 }

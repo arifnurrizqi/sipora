@@ -1,6 +1,18 @@
 # SIPORA — firmware uji ESP32-C3
 
-Durasi 60 detik dan pengingat saat tersisa 15 detik di setiap tahap hanya untuk uji meja. Sesuaikan enam baris di `include/Config.h` dengan protokol yang disetujui sebelum penggunaan pada pasien. Urutan kolom adalah nama, durasi dalam detik, sisa detik ketika pengingat berbunyi, nomor pembuka, dan nomor pengingat. Maksimum 99:59.
+Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. Sesuaikan keenam timer melalui portal sesuai protokol yang disetujui sebelum penggunaan pada pasien. Nilai awal di `include/Config.h` dipakai saat belum ada pengaturan tersimpan atau saat memulihkan bawaan.
+
+## Portal lokal
+
+1. Build dan Upload firmware dari PlatformIO. Halaman `data/index.html` disertakan dalam firmware. Tidak perlu Upload Filesystem.
+2. Buka Serial Monitor USB native pada 115200 baud dan kirim karakter `?`. Alat menampilkan SSID dan kata sandi unik. Simpan kata sandi secara pribadi. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
+3. Hubungkan HP ke WiFi SIPORA, pilih tetap terhubung tanpa internet, lalu buka http://192.168.4.1/ jika portal tidak muncul otomatis. Hotspot aktif selama perangkat menyala.
+4. Saat siaga, buka Pengaturan. Isi MM:SS (00:02 sampai 99:59) dan sisa waktu pengingat dalam detik (minimal 1 dan kurang dari durasi). Pilih Demo atau salin tahap pertama bila perlu. Tekan Simpan. Pengaturan tersimpan di NVS. Volume di Dasbor hanya mengatur suara saat ini.
+5. Perubahan nama dan kata sandi hotspot berlaku setelah alat dinyalakan ulang. Pemulihan bawaan mempertahankan kata sandi. Hindari memutus daya selama sesi.
+6. Di Diagnostik, sinkronkan jam dari HP dan uji matriks serta 13 trek. Hentikan uji sebelum memulai sesi. Pantau tombol, koneksi dan memori. Riwayat berisi 16 peristiwa terakhir di RAM, dengan waktu relatif sejak boot.
+7. Uji mulai dari Dasbor, putuskan WiFi HP, lalu sambungkan kembali. Timer harus terus berjalan di alat. Bandingkan countdown dan tahap di kedua tampilan. Uji konfirmasi dari tombol dan web. Nyalakan ulang setelah selesai untuk memeriksa persistensi.
+
+`src/Portal.cpp` menangani SoftAP, DNS, HTTP dan riwayat. `src/Settings.cpp` memvalidasi dan menyimpan konfigurasi. Jalankan `node test/portal.cjs` untuk simulasi JavaScript tanpa perangkat keras.
 
 ## Koneksi
 
@@ -11,7 +23,7 @@ Durasi 60 detik dan pengingat saat tersisa 15 detik di setiap tahap hanya untuk 
 
 ## microSD
 
-Siapkan folder `/MP3` dan berkas berikut. Salin 13 rekaman ke kartu sesuai tabel. Serial Monitor mencatat waktu dari perintah putar hingga notifikasi selesai. Jika pengingat terpotong oleh beep, naikkan angka ketiga pada baris tahap terkait di `include/Config.h`. Selama pengingat, matriks menampilkan hitung mundur sampai 00:00.
+Siapkan folder `/MP3` dan berkas berikut. Salin 13 rekaman ke kartu sesuai tabel. Serial Monitor mencatat waktu dari perintah putar hingga notifikasi selesai. Jika pengingat terpotong oleh beep, naikkan nilai Sisa untuk tahap terkait di Pengaturan portal. Selama pengingat, matriks menampilkan hitung mundur sampai 00:00.
 
 | File | Isi |
 | --- | --- |

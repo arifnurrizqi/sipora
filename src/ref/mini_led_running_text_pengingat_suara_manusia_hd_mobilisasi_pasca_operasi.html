@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MediSync LED HD - Pengingat Suara Manusia & Running Text Mobilisasi Pasca Operasi</title>
+    <style>
+        /* ==========================================================================
+           1. DESIGN TOKENS & VARIABEL GLOBAL (100% SELF-CONTAINED)
+           ========================================================================== */
+        :root {
+            --bg-body: #060a12;
+            --bg-surface: #101827;
+            --bg-surface-alt: #0b111e;
+            --border-subtle: #1e2d47;
+            --text-primary: #f8fafc;
+            --text-secondary: #94a3b8;
+
+            --emerald: #10b981;
+            --emerald-dark: #059669;
+            --amber: #fbbf24;
+            --amber-dark: #d97706;
+            --cyan: #38bdf8;
+            --red: #f87171;
+
+            /* Variabel Dinamis Layar LED */
+            --led-fg: #fbbf24;
+            --led-glow: rgba(251, 191, 36, 0.85);
+            --led-glow-soft: rgba(245, 158, 11, 0.28);
+            --marquee-duration: 15s;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background: radial-gradient(circle at 50% 0%, #14223d 0%, var(--bg-body) 72%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            line-height: 1.48;
+            padding-bottom: 3rem;
+        }
+
+        /* ==========================================================================
+           2. HEADER APLIKASI
+           ========================================================================== */
+        .top-navbar {
+            background: rgba(6, 10, 18, 0.92);
+            border-bottom: 1px solid var(--border-subtle);
+            padding: 0.8rem 1.25rem;
+            position: sticky;
+            top: 0;
+            z-index: 40;
+            backdrop-filter: blur(10px);
+        }
+
+        .navbar-inner {
+            max-width: 1140px;
+            margin: 0 auto;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+        }
+
+        .brand-wrap {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .brand-logo {
+            width: 40px;
+            height: 40px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #0d9488 0%, #10b981 100%);
+            color: #022c22;
+            font-weight: 900;
+            font-size: 0.84rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+            flex-shrink: 0;
+        }
+
+        .brand-title {
+            font-size: 1.02rem;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .hd-tag {
+            display: inline-block;
+            font-size: 0.67rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 999px;
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.42);
+            margin-left: 6px;
+            vertical-align: middle;
+        }
+
+        .brand-subtitle {
+            font-size: 0.76rem;
+            color: var(--text-secondary);
+        }
+
+        .header-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.6rem;
+        }
+
+        .audio-status-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 0.4rem 0.85rem;
+            border-radius: 999px;
+            background: rgba(251, 191, 36, 0.14);
+            border: 1px solid rgba(251, 191, 36, 0.42);
+            color: #fde68a;
+            font-size: 0.74rem;
+            font-weight: 800;
+            letter-spacing: 0.02em;
+            transition: all 0.2s ease;
+        }
+
+        .audio-status-pill.ready {
+            background: rgba(16, 185, 129, 0.14);
+            border-color: rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--amber);
+            box-shadow: 0 0 8px var(--amber);
+        }
+
+        .audio-status-pill.ready .status-dot {
+            background: var(--emerald);
+            box-shadow: 0 0 8px var(--emerald);
+        }
+
+        /* ==========================================================================
+           3. PERANGKAT FISIK MINI LED RUNNING TEXT (BEDSIDE UNIT)
+           ========================================================================== */
+        .main-container {
+            max-width: 1140px;
+            margin: 1.4rem auto 0;
+            padding: 0 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+        }
+
+        .device-section {
+            max-width: 890px;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .led-chassis {
+            background: linear-gradient(180deg, #273449 0%, #162033 15%, #0c1220 100%);
+            border-radius: 26px;
+            padding: 1.25rem;
+            border: 3px solid #3c4d6b;
+            box-shadow:
+                0 26px 56px rgba(0, 0, 0, 0.78),
+                inset 0 1px 1px rgba(255, 255, 255, 0.16);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .led-chassis.state-active {
+            border-color: var(--emerald);
+            box-shadow: 0 0 28px rgba(16, 185, 129, 0.25), 0 26px 56px rgba(0, 0, 0, 0.78);
+        }
+
+        .led-chassis.state-warning {
+            border-color: var(--amber);
+            animation: warningChassisPulse 0.8s ease-in-out infinite;
+        }
+
+        .led-chassis.state-completed {
+            border-color: var(--cyan);
+            box-shadow: 0 0 32px rgba(56, 189, 248, 0.35), 0 26px 56px rgba(0, 0, 0, 0.78);
+        }
+
+        @keyframes warningChassisPulse {
+            0%, 100% { box-shadow: 0 0 18px rgba(251, 191, 36, 0.35), 0 26px 56px rgba(0, 0, 0, 0.78); }
+            50% { box-shadow: 0 0 44px rgba(251, 191, 36, 0.8), 0 26px 56px rgba(0, 0, 0, 0.78); }
+        }
+
+        /* Baris Atas Bodi Perangkat */
+        .chassis-top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.9rem;
+            padding: 0 0.25rem;
+        }
+
+        .led-lamps-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 0.95rem;
+            background: rgba(4, 7, 15, 0.85);
+            padding: 0.42rem 0.95rem;
+            border-radius: 999px;
+            border: 1px solid #2d3d59;
+        }
+
+        .lamp-item {
+            display: flex;
+            align-items: center;
+            gap: 0.42rem;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            color: #64748b;
+            transition: color 0.12s ease;
+        }
+
+        .lamp-item.lit {
+            color: #f8fafc;
+        }
+
+        .lamp-bulb {
+            width: 11px;
+            height: 11px;
+            border-radius: 50%;
+            background: #1e293b;
+            border: 1px solid #334155;
+            transition: all 0.12s ease;
+        }
+
+        .lamp-item.lit-green .lamp-bulb {
+            background: var(--emerald);
+            border-color: #6ee7b7;
+            box-shadow: 0 0 12px var(--emerald);
+        }
+
+        .lamp-item.lit-amber .lamp-bulb {
+            background: var(--amber);
+            border-color: #fde68a;
+            box-shadow: 0 0 14px var(--amber);
+            animation: fastBlink 0.55s infinite;
+        }
+
+        .lamp-item.lit-cyan .lamp-bulb {
+            background: var(--cyan);
+            border-color: #bae6fd;
+            box-shadow: 0 0 14px var(--cyan);
+        }
+
+        @keyframes fastBlink {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.35; transform: scale(0.88); }
+        }
+
+        .hardware-meta {
+            display: flex;
+            align-items: center;
+            gap: 0.65rem;
+        }
+
+        .speaker-vents {
+            width: 82px;
+            height: 14px;
+            border-radius: 999px;
+            background-color: #03060e;
+            background-image: radial-gradient(#475569 1.3px, transparent 1.3px);
+            background-size: 5px 5px;
+            border: 1px solid #334155;
+        }
+
+        .device-audio-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.69rem;
+            font-weight: 800;
+            color: #fde68a;
+            background: #03060e;
+            padding: 3px 9px;
+            border-radius: 6px;
+            border: 1px solid #334155;
+        }
+
+        .device-audio-badge.hd-ready {
+            color: #6ee7b7;
+            border-color: rgba(16, 185, 129, 0.45);
+        }
+
+        /* Layar Dot-Matrix LED */
+        .screen-bezel {
+            background: #02040a;
+            border-radius: 18px;
+            padding: 0.5rem;
+            border: 4px solid #070c17;
+            box-shadow: inset 0 6px 24px rgba(0, 0, 0, 0.98);
+        }
+
+        .dot-matrix-display {
+            background-color: #04070d;
+            background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1.1px, transparent 0);
+            background-size: 4px 4px;
+            border-radius: 12px;
+            padding: 0.95rem 1.1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.72rem;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Baris Info Atas Layar LED */
+        .display-header-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding-bottom: 0.55rem;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .meta-pair {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+        }
+
+        .meta-lbl {
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #64748b;
+        }
+
+        .meta-val {
+            font-size: 0.98rem;
+            font-weight: 800;
+            color: #e2e8f0;
+            letter-spacing: 0.06em;
+        }
+
+        .stage-pill-led {
+            background: rgba(15, 23, 42, 0.95);
+            border: 1px solid #334155;
+            padding: 0.24rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            color: var(--led-fg);
+            text-shadow: 0 0 8px var(--led-glow-soft);
+        }
+
+        /* Strip Status Momen & Real-Time Audio Amplitude Visualizer */
+        .moment-banner-led {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.6rem;
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid #293854;
+            border-radius: 8px;
+            padding: 0.42rem 0.75rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.78rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            color: #cbd5e1;
+            transition: all 0.12s ease;
+        }
+
+        .moment-banner-led.moment-active {
+            background: rgba(16, 185, 129, 0.16);
+            border-color: rgba(16, 185, 129, 0.55);
+            color: #6ee7b7;
+        }
+
+        .moment-banner-led.moment-warning {
+            background: rgba(251, 191, 36, 0.2);
+            border-color: rgba(251, 191, 36, 0.75);
+            color: #fde68a;
+            animation: fastBlink 0.65s infinite;
+        }
+
+        .moment-banner-led.moment-completed {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.75);
+            color: #bae6fd;
+        }
+
+        .led-audio-viz {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.45rem;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: rgba(2, 6, 23, 0.8);
+            border: 1px solid #334155;
+            font-size: 0.68rem;
+            color: #64748b;
+        }
+
+        .led-audio-viz.speaking {
+            border-color: var(--cyan);
+            color: #7dd3fc;
+        }
+
+        .viz-bars {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 2.5px;
+            height: 15px;
+        }
+
+        .viz-bars span {
+            display: block;
+            width: 3px;
+            height: 3px;
+            border-radius: 99px;
+            background: #475569;
+            transition: height 0.05s linear, background 0.12s ease;
+        }
+
+        .led-audio-viz.speaking .viz-bars span {
+            background: var(--cyan);
+            box-shadow: 0 0 6px rgba(56, 189, 248, 0.7);
+        }
+
+        /* Teks Berjalan LED (GPU Accelerated Marquee) */
+        .marquee-box {
+            width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+            background: rgba(0, 0, 0, 0.68);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 10px;
+            padding: 1rem 0;
+        }
+
+        .marquee-runner {
+            display: inline-block;
+            white-space: nowrap;
+            padding-left: 100%;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: clamp(1.55rem, 3.8vw, 2.55rem);
+            font-weight: 800;
+            letter-spacing: 0.07em;
+            text-transform: uppercase;
+            color: var(--led-fg);
+            text-shadow: 0 0 9px var(--led-glow), 0 0 22px var(--led-glow-soft);
+            animation: ledScrollAnim var(--marquee-duration) linear infinite;
+            will-change: transform;
+            user-select: none;
+        }
+
+        @keyframes ledScrollAnim {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-100%, 0, 0); }
+        }
+
+        /* Hitung Mundur & Progress Bar */
+        .timer-progress-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 0.45rem;
+            background: rgba(9, 14, 26, 0.88);
+            border: 1px solid #1e293b;
+            border-radius: 10px;
+            padding: 0.65rem 0.85rem;
+        }
+
+        .timer-readout-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 0.5rem;
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        .timer-caption {
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #94a3b8;
+        }
+
+        .big-countdown {
+            font-size: clamp(1.45rem, 3.2vw, 2.05rem);
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            color: var(--emerald);
+            text-shadow: 0 0 10px rgba(16, 185, 129, 0.35);
+            transition: color 0.12s ease;
+        }
+
+        .big-countdown.is-warning {
+            color: var(--amber);
+            text-shadow: 0 0 12px rgba(251, 191, 36, 0.55);
+        }
+
+        .big-countdown.is-completed {
+            color: var(--cyan);
+            text-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+        }
+
+        .progress-track {
+            width: 100%;
+            height: 10px;
+            background: #020617;
+            border-radius: 999px;
+            overflow: hidden;
+            border: 1px solid #1e293b;
+        }
+
+        .progress-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+            transform-origin: left center;
+            will-change: transform;
+            transition: background 0.15s ease;
+        }
+
+        .progress-fill.is-warning {
+            background: linear-gradient(90deg, #d97706 0%, #fbbf24 100%);
+        }
+
+        .progress-fill.is-completed {
+            background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%);
+        }
+
+        /* Kotak Subtitle Ucapan Suara Real-Time */
+        .speech-caption-box {
+            margin-top: 0.85rem;
+            background: rgba(10, 16, 29, 0.96);
+            border: 1.5px solid #263550;
+            border-radius: 14px;
+            padding: 0.72rem 0.95rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            transition: border-color 0.15s ease, background 0.15s ease;
+        }
+
+        .speech-caption-box.speaking {
+            border-color: var(--cyan);
+            background: rgba(56, 189, 248, 0.1);
+        }
+
+        .caption-kicker {
+            font-size: 0.69rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: #94a3b8;
+            margin-bottom: 2px;
+        }
+
+        .speech-caption-box.speaking .caption-kicker {
+            color: var(--cyan);
+        }
+
+        .caption-body {
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        /* Tombol Utama pada Bodi Perangkat */
+        .master-buttons-grid {
+            margin-top: 0.95rem;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 0.7rem;
+        }
+
+        @media (max-width: 640px) {
+            .master-buttons-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .btn-master {
+            padding: 0.92rem 1rem;
+            border: none;
+            border-radius: 14px;
+            font-size: 0.9rem;
+            font-weight: 900;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            transition: transform 0.08s ease, filter 0.15s ease;
+        }
+
+        .btn-master:hover {
+            filter: brightness(1.07);
+        }
+
+        .btn-master:active {
+            transform: translateY(3px);
+        }
+
+        .btn-activate {
+            background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+            color: #022c22;
+            box-shadow: 0 4px 0 #064e3b, 0 8px 18px rgba(16, 185, 129, 0.25);
+        }
+
+        .btn-activate.is-running {
+            background: linear-gradient(180deg, #f87171 0%, #dc2626 100%);
+            color: #ffffff;
+            box-shadow: 0 4px 0 #7f1d1d, 0 8px 18px rgba(239, 68, 68, 0.28);
+        }
+
+        .btn-complete-now {
+            background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+            color: #082f49;
+            box-shadow: 0 4px 0 #0c4a6e, 0 8px 18px rgba(56, 189, 248, 0.25);
+        }
+
+        .btn-repeat-voice {
+            background: linear-gradient(180deg, #334155 0%, #1e293b 100%);
+            color: #f8fafc;
+            border: 1px solid #475569;
+            box-shadow: 0 4px 0 #0f172a;
+        }
+
+        .btn-test-speaker {
+            background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+            color: #451a03;
+            box-shadow: 0 4px 0 #78350f, 0 8px 18px rgba(251, 191, 36, 0.25);
+        }
+
+        /* Baris Pilihan Cepat 5 Tahap */
+        .quick-stage-strip {
+            margin-top: 0.85rem;
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 0.5rem;
+        }
+
+        @media (max-width: 640px) {
+            .quick-stage-strip {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        .quick-stage-btn {
+            background: linear-gradient(180deg, #273449 0%, #172033 100%);
+            border: 1.5px solid #3c4d6b;
+            border-radius: 12px;
+            padding: 0.6rem 0.45rem;
+            color: #e2e8f0;
+            cursor: pointer;
+            text-align: center;
+            box-shadow: 0 3px 0 #060a12;
+            transition: all 0.1s ease;
+        }
+
+        .quick-stage-btn:hover {
+            border-color: #64748b;
+            background: #2c3b52;
+        }
+
+        .quick-stage-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #060a12;
+        }
+
+        .quick-stage-btn.selected {
+            border-color: var(--emerald);
+            background: rgba(16, 185, 129, 0.18);
+            color: #ffffff;
+        }
+
+        .qs-num {
+            display: block;
+            font-size: 0.72rem;
+            font-weight: 900;
+            color: #6ee7b7;
+            text-transform: uppercase;
+        }
+
+        .qs-name {
+            display: block;
+            font-size: 0.73rem;
+            font-weight: 700;
+            margin-top: 2px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* ==========================================================================
+           4. PANEL PENGATURAN & LOG KEPATUHAN PASIEN
+           ========================================================================== */
+        .bottom-grid {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            gap: 1.5rem;
+            align-items: start;
+        }
+
+        @media (max-width: 900px) {
+            .bottom-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card-panel {
+            background: var(--bg-surface);
+            border: 1px solid var(--border-subtle);
+            border-radius: 20px;
+            padding: 1.25rem;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+        }
+
+        .card-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.5rem;
+            padding-bottom: 0.8rem;
+            margin-bottom: 1rem;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .card-title {
+            font-size: 0.96rem;
+            font-weight: 800;
+            color: #f8fafc;
+        }
+
+        .stage-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.6rem;
+        }
+
+        .stage-row-card {
+            width: 100%;
+            text-align: left;
+            background: var(--bg-surface-alt);
+            border: 1.5px solid var(--border-subtle);
+            border-radius: 14px;
+            padding: 0.82rem 0.95rem;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            transition: all 0.14s ease;
+        }
+
+        .stage-row-card:hover {
+            border-color: #475569;
+            background: #101829;
+        }
+
+        .stage-row-card.selected {
+            border-color: var(--emerald);
+            background: rgba(16, 185, 129, 0.11);
+        }
+
+        .time-pill {
+            display: inline-block;
+            font-size: 0.69rem;
+            font-weight: 800;
+            padding: 2px 8px;
+            border-radius: 6px;
+            background: #1e293b;
+            color: #cbd5e1;
+            margin-bottom: 0.28rem;
+        }
+
+        .stage-row-card.selected .time-pill {
+            background: var(--emerald);
+            color: #022c22;
+        }
+
+        .stage-row-title {
+            font-size: 0.9rem;
+            font-weight: 700;
+        }
+
+        .stage-row-sub {
+            font-size: 0.77rem;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .instant-test-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 0.55rem;
+            margin-bottom: 1rem;
+        }
+
+        @media (max-width: 560px) {
+            .instant-test-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .btn-test {
+            padding: 0.65rem 0.6rem;
+            border-radius: 11px;
+            border: 1px solid #334155;
+            background: #0b111e;
+            color: #f8fafc;
+            font-size: 0.75rem;
+            font-weight: 800;
+            cursor: pointer;
+            text-align: center;
+            transition: background 0.14s ease, border-color 0.14s ease;
+        }
+
+        .btn-test:hover {
+            background: #1e293b;
+            border-color: #64748b;
+        }
+
+        .btn-test.t-active { border-color: rgba(16, 185, 129, 0.5); color: #6ee7b7; }
+        .btn-test.t-warn   { border-color: rgba(251, 191, 36, 0.5); color: #fde68a; }
+        .btn-test.t-done   { border-color: rgba(56, 189, 248, 0.5); color: #bae6fd; }
+
+        .settings-grid-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        @media (max-width: 540px) {
+            .settings-grid-2 {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .field-box {
+            display: flex;
+            flex-direction: column;
+            gap: 0.35rem;
+            margin-bottom: 0.9rem;
+        }
+
+        .field-label {
+            font-size: 0.76rem;
+            font-weight: 700;
+            color: #cbd5e1;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .field-select {
+            width: 100%;
+            background: #070b14;
+            border: 1px solid #2d3d59;
+            border-radius: 10px;
+            padding: 0.55rem 0.72rem;
+            color: #f8fafc;
+            font-size: 0.82rem;
+            outline: none;
+        }
+
+        .field-select:focus {
+            border-color: var(--emerald);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--emerald);
+            cursor: pointer;
+        }
+
+        .color-swatches {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.45rem;
+        }
+
+        .swatch-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.4rem;
+            padding: 0.42rem 0.72rem;
+            border-radius: 10px;
+            border: 1.5px solid #24324d;
+            background: #070b14;
+            color: #e2e8f0;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .swatch-btn.active {
+            border-color: #f8fafc;
+            background: #1e293b;
+        }
+
+        .swatch-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        .log-scroll-box {
+            max-height: 330px;
+            overflow-y: auto;
+            overflow-x: auto;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            text-align: left;
+        }
+
+        th {
+            background: #070b14;
+            color: #94a3b8;
+            font-weight: 700;
+            padding: 0.62rem 0.7rem;
+            position: sticky;
+            top: 0;
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        td {
+            padding: 0.6rem 0.7rem;
+            border-bottom: 1px solid rgba(31, 45, 69, 0.75);
+            color: #e2e8f0;
+        }
+
+        .moment-chip {
+            display: inline-block;
+            padding: 2px 7px;
+            border-radius: 6px;
+            font-size: 0.68rem;
+            font-weight: 800;
+            text-transform: uppercase;
+        }
+
+        .chip-active {
+            background: rgba(16, 185, 129, 0.16);
+            color: #6ee7b7;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+
+        .chip-warning {
+            background: rgba(251, 191, 36, 0.16);
+            color: #fde68a;
+            border: 1px solid rgba(251, 191, 36, 0.35);
+        }
+
+        .chip-done {
+            background: rgba(56, 189, 248, 0.16);
+            color: #bae6fd;
+            border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+
+        .btn-mini {
+            background: #0b111e;
+            border: 1px solid #334155;
+            color: #cbd5e1;
+            padding: 0.32rem 0.68rem;
+            border-radius: 8px;
+            font-size: 0.73rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        .btn-mini:hover {
+            background: #1e293b;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="top-navbar">
+        <div class="navbar-inner">
+            <div class="brand-wrap">
+                <div class="brand-logo">LED</div>
+                <div>
+                    <div class="brand-title">MediSync LED <span class="hd-tag">Suara Manusia HD</span></div>
+                    <div class="brand-subtitle">Mini LED Running Text &amp; Pengingat Suara Mobilisasi Pasca Operasi</div>
+                </div>
+            </div>
+
+            <div class="header-actions">
+                <div id="headerAudioStatusPill" class="audio-status-pill">
+                    <span class="status-dot"></span>
+                    <span id="headerAudioStatusText">MENYIAPKAN SUARA HD (0/15)...</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- KONTEN UTAMA -->
+    <main class="main-container">
+
+        <!-- ======================================================================
+             BAGIAN 1: PERANGKAT FISIK MINI LED RUNNING TEXT (BEDSIDE UNIT)
+             ====================================================================== -->
+        <section class="device-section" aria-label="Perangkat Mini LED Running Text">
+            <div id="ledChassis" class="led-chassis">
+
+                <!-- 3 Lampu Indikator LED & Status Audio Perangkat -->
+                <div class="chassis-top-bar">
+                    <div class="led-lamps-row">
+                        <div id="lampActive" class="lamp-item">
+                            <span class="lamp-bulb"></span>
+                            <span>AKTIF</span>
+                        </div>
+                        <div id="lampWarning" class="lamp-item">
+                            <span class="lamp-bulb"></span>
+                            <span>MAU SELESAI</span>
+                        </div>
+                        <div id="lampCompleted" class="lamp-item">
+                            <span class="lamp-bulb"></span>
+                            <span>SELESAI</span>
+                        </div>
+                    </div>
+
+                    <div class="hardware-meta">
+                        <div class="speaker-vents" title="Speaker Suara Manusia HD"></div>
+                        <span id="deviceAudioBadge" class="device-audio-badge">MENYIAPKAN SUARA...</span>
+                    </div>
+                </div>
+
+                <!-- Layar Dot-Matrix LED -->
+                <div class="screen-bezel">
+                    <div class="dot-matrix-display">
+
+                        <!-- Jam Real-Time & Tahap Aktif -->
+                        <div class="display-header-row">
+                            <div class="meta-pair">
+                                <span class="meta-lbl">JAM:</span>
+                                <span id="realTimeClock" class="meta-val">00:00:00</span>
+                            </div>
+
+                            <div id="ledStageBadge" class="stage-pill-led">TAHAP 1 (0–6 JAM)</div>
+
+                            <div class="meta-pair">
+                                <span class="meta-lbl">STATUS:</span>
+                                <span id="ledSystemStateText" class="meta-val" style="color: #94a3b8;">SIAGA</span>
+                            </div>
+                        </div>
+
+                        <!-- Banner Momen Sinkron + Gelombang Visualizer Audio Real-Time -->
+                        <div id="momentBannerLed" class="moment-banner-led">
+                            <span id="momentBannerText">SIAP DIAKTIFKAN: TAHAP 1 (LATIHAN NAPAS DALAM &amp; GERAK PERGELANGAN KAKI)</span>
+
+                            <div id="ledAudioViz" class="led-audio-viz">
+                                <div class="viz-bars" aria-hidden="true">
+                                    <span id="vbar1"></span>
+                                    <span id="vbar2"></span>
+                                    <span id="vbar3"></span>
+                                    <span id="vbar4"></span>
+                                    <span id="vbar5"></span>
+                                    <span id="vbar6"></span>
+                                </div>
+                                <span id="ledAudioVizText">AUDIO SIAP</span>
+                            </div>
+                        </div>
+
+                        <!-- Running Text LED -->
+                        <div class="marquee-box">
+                            <div id="ledMarqueeRunner" class="marquee-runner">
+                                TAHAP 1 (0–6 JAM PASCA OPERASI): LATIHAN NAPAS DALAM &amp; GERAK PERGELANGAN KAKI •
+                            </div>
+                        </div>
+
+                        <!-- Hitung Mundur Besar & Progress Bar Presisi Tinggi -->
+                        <div class="timer-progress-panel">
+                            <div class="timer-readout-row">
+                                <span id="timerPhaseLabel" class="timer-caption">SISA WAKTU LATIHAN TAHAP INI:</span>
+                                <span id="bigCountdownText" class="big-countdown">00:15.0</span>
+                            </div>
+                            <div class="progress-track">
+                                <div id="timeProgressBar" class="progress-fill" style="transform: scaleX(1);"></div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- Kotak Subtitle Ucapan Suara Real-Time -->
+                <div id="speechCaptionBox" class="speech-caption-box">
+                    <div>
+                        <div id="captionMomentLabel" class="caption-kicker">Transkrip Suara Manusia HD (Zero-Delay)</div>
+                        <div id="captionSentenceText" class="caption-body">
+                            Klik tombol "🔊 TES SUARA SPEAKER" atau "▶ AKTIFKAN TAHAP" untuk langsung mendengar suara manusia pemandu mobilisasi.
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 4 Tombol Utama di Bodi Perangkat -->
+                <div class="master-buttons-grid">
+                    <button type="button" id="btnToggleActivate" class="btn-master btn-activate" onclick="toggleActivateStage()">
+                        <span id="btnActivateIcon">&#9654;</span>
+                        <span id="btnActivateLabel">AKTIFKAN TAHAP</span>
+                    </button>
+
+                    <button type="button" id="btnConfirmComplete" class="btn-master btn-complete-now" onclick="triggerCompletedMoment('manual')">
+                        <span>&#10003;</span>
+                        <span>KONFIRMASI SELESAI</span>
+                    </button>
+
+                    <button type="button" class="btn-master btn-repeat-voice" onclick="repeatCurrentStageVoice()">
+                        <span>&#128257;</span>
+                        <span>ULANGI SUARA TAHAP INI</span>
+                    </button>
+
+                    <button type="button" class="btn-master btn-test-speaker" onclick="testSpeakerButton()">
+                        <span>&#128266;</span>
+                        <span>TES SUARA SPEAKER</span>
+                    </button>
+                </div>
+
+                <!-- Tombol Pilihan Cepat Tahap 1 s/d Tahap 5 -->
+                <div id="quickStageStrip" class="quick-stage-strip"></div>
+
+            </div>
+        </section>
+
+        <!-- ======================================================================
+             BAGIAN 2: PANEL PENGATURAN & LOG KEPATUHAN PASIEN
+             ====================================================================== -->
+        <div class="bottom-grid">
+
+            <!-- Kolom Kiri: 5 Tahapan Mobilisasi Pasca Operasi -->
+            <section class="card-panel">
+                <div class="card-head">
+                    <h2 class="card-title">Lima Tahapan Mobilisasi Pasca Operasi</h2>
+                    <span style="font-size: 0.74rem; color: #94a3b8;">Klik tahap untuk memilih &amp; memutar suara</span>
+                </div>
+                <div id="stageListContainer" class="stage-list"></div>
+            </section>
+
+            <!-- Kolom Kanan: Uji Instan 3 Momen, Pengaturan & Log Kepatuhan -->
+            <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+
+                <section class="card-panel">
+                    <div class="card-head">
+                        <h2 class="card-title">Uji 3 Momen Pengingat &amp; Pengaturan</h2>
+                    </div>
+
+                    <!-- 3 Tombol Uji Instan Tanpa Menunggu Timer -->
+                    <div class="instant-test-grid">
+                        <button type="button" class="btn-test t-active" onclick="instantTestMoment('activated')">
+                            &#9654; Tes Suara Aktif
+                        </button>
+                        <button type="button" class="btn-test t-warn" onclick="instantTestMoment('warning')">
+                            &#9888; Tes Mau Selesai
+                        </button>
+                        <button type="button" class="btn-test t-done" onclick="instantTestMoment('completed')">
+                            &#9989; Tes Suara Selesai
+                        </button>
+                    </div>
+
+                    <!-- Durasi Latihan & Ambang Pengingat Mau Selesai -->
+                    <div class="settings-grid-2">
+                        <div class="field-box">
+                            <label class="field-label" for="durationSelect">Durasi Latihan Tahap</label>
+                            <select id="durationSelect" class="field-select" onchange="onDurationChange(this.value)">
+                                <option value="15" selected>15 Detik (Simulasi Cepat)</option>
+                                <option value="25">25 Detik (Simulasi Standar)</option>
+                                <option value="45">45 Detik (Simulasi Panjang)</option>
+                                <option value="900">15 Menit (Klinis)</option>
+                                <option value="1800">30 Menit (Klinis)</option>
+                                <option value="3600">60 Menit (Klinis)</option>
+                            </select>
+                        </div>
+
+                        <div class="field-box">
+                            <label class="field-label" for="warningThresholdSelect">Pengingat "Mau Selesai"</label>
+                            <select id="warningThresholdSelect" class="field-select" onchange="onWarningThresholdChange(this.value)">
+                                <option value="auto" selected>Otomatis (5s / 8s / 1m)</option>
+                                <option value="5">Sisa 5 Detik</option>
+                                <option value="8">Sisa 8 Detik</option>
+                                <option value="15">Sisa 15 Detik</option>
+                                <option value="60">Sisa 1 Menit</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- Karakter Suara Manusia HD & Pengatur Volume -->
+                    <div class="settings-grid-2">
+                        <div class="field-box">
+                            <label class="field-label" for="voicePersonaSelect">Karakter Suara Manusia HD</label>
+                            <select id="voicePersonaSelect" class="field-select" onchange="onPersonaChange(this.value)">
+                                <option value="Kore" selected>Kore (Wanita Lembut &amp; Jelas)</option>
+                                <option value="Aoede">Aoede (Wanita Ramah &amp; Hangat)</option>
+                                <option value="Zephyr">Zephyr (Cerah &amp; Artikulasi Tegas)</option>
+                            </select>
+                        </div>
+
+                        <div class="field-box">
+                            <label class="field-label" for="volumeSlider">
+                                <span>Volume Speaker</span>
+                                <span id="volumeValueText">100%</span>
+                            </label>
+                            <input type="range" id="volumeSlider" min="0.2" max="1.5" step="0.05" value="1.0" oninput="onVolumeChange(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Kecepatan Running Text & Warna Lampu LED -->
+                    <div class="settings-grid-2" style="margin-bottom: 0;">
+                        <div class="field-box" style="margin-bottom: 0;">
+                            <label class="field-label" for="marqueeSpeedSelect">Kecepatan Running Text</label>
+                            <select id="marqueeSpeedSelect" class="field-select" onchange="onMarqueeSpeedChange(this.value)">
+                                <option value="20s">Lambat (Mudah Dibaca)</option>
+                                <option value="15s" selected>Normal (Standar)</option>
+                                <option value="10s">Cepat</option>
+                            </select>
+                        </div>
+
+                        <div class="field-box" style="margin-bottom: 0;">
+                            <label class="field-label">Warna Lampu LED</label>
+                            <div class="color-swatches">
+                                <button type="button" class="swatch-btn active" data-led="amber" onclick="setLedColor('amber')">
+                                    <span class="swatch-dot" style="background: #fbbf24;"></span> Amber
+                                </button>
+                                <button type="button" class="swatch-btn" data-led="emerald" onclick="setLedColor('emerald')">
+                                    <span class="swatch-dot" style="background: #34d399;"></span> Hijau
+                                </button>
+                                <button type="button" class="swatch-btn" data-led="red" onclick="setLedColor('red')">
+                                    <span class="swatch-dot" style="background: #f87171;"></span> Merah
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Tabel Log Sinkronisasi & Kepatuhan Pasien -->
+                <section class="card-panel">
+                    <div class="card-head">
+                        <h2 class="card-title">Log Kepatuhan &amp; Sinkronisasi Pasien</h2>
+                        <button type="button" class="btn-mini" onclick="clearLogs()">Bersihkan Log</button>
+                    </div>
+
+                    <div class="log-scroll-box">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Waktu</th>
+                                    <th>Momen</th>
+                                    <th>Tahap &amp; Gerakan</th>
+                                </tr>
+                            </thead>
+                            <tbody id="syncLogBody"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+            </div>
+        </div>
+    </main>
+
+    <script>
+        /* ==========================================================================
+           1. DATA 5 TAHAPAN MOBILISASI PASCA OPERASI
+           ========================================================================== */
+        const STAGES = [
+            {
+                num: 1,
+                timeWindow: "0–6 Jam",
+                shortName: "Napas Dalam & Kaki",
+                movementName: "Latihan Napas Dalam dan Gerak Pergelangan Kaki",
+                ledText: "TAHAP 1 (0–6 JAM): LATIHAN NAPAS DALAM & GERAK PERGELANGAN KAKI •"
+            },
+            {
+                num: 2,
+                timeWindow: "6–12 Jam",
+                shortName: "Miring Kanan-Kiri",
+                movementName: "Miring Kanan dan Miring Kiri Perlahan",
+                ledText: "TAHAP 2 (6–12 JAM): MIRING KANAN DAN MIRING KIRI PERLAHAN •"
+            },
+            {
+                num: 3,
+                timeWindow: "12–24 Jam",
+                shortName: "Duduk Bersandar & Tepi",
+                movementName: "Duduk Bersandar dan Duduk di Tepi Tempat Tidur",
+                ledText: "TAHAP 3 (12–24 JAM): DUDUK BERSANDAR DAN DUDUK DI TEPI TEMPAT TIDUR •"
+            },
+            {
+                num: 4,
+                timeWindow: "24–48 Jam",
+                shortName: "Berdiri & Jalan di Tempat",
+                movementName: "Berdiri di Sisi Kasur dan Jalan di Tempat",
+                ledText: "TAHAP 4 (24–48 JAM): BERDIRI DI SISI KASUR DAN JALAN DI TEMPAT •"
+            },
+            {
+                num: 5,
+                timeWindow: "> 48 Jam",
+                shortName: "Berjalan Pelan Mandiri",
+                movementName: "Berjalan Pelan Mandiri di Sekitar Ruangan",
+                ledText: "TAHAP 5 (> 48 JAM): BERJALAN PELAN MANDIRI DI SEKITAR RUANGAN •"
+            }
+        ];
+
+        function buildMomentSpeech(stage, momentType) {
+            if (momentType === "activated") {
+                return `Perhatian, mobilisasi tahap ${stage.num} diaktifkan. Tahap yang sedang dilakukan saat ini adalah ${stage.movementName}.`;
+            }
+            if (momentType === "warning") {
+                return `Pengingat, waktu mobilisasi tahap ${stage.num} sebentar lagi selesai. Bersiap mengakhiri gerakan ${stage.movementName}.`;
+            }
+            return `Waktu mobilisasi tahap ${stage.num} telah selesai. Gerakan ${stage.movementName} sudah selesai dilakukan.`;
+        }
+
+        /* ==========================================================================
+           2. GEMINI API AUDIO TTS ENGINE (PCM 24kHz -> WEB AUDIO API AUDIOBUFFER RAM)
+              + LAPIS FALLBACK WEB SPEECH API & MELODIC SPEECH-CADENCE CHIME
+           ========================================================================== */
+        class GeminiHumanVoiceEngine {
+            constructor() {
+                this.apiKey = ""; // Runtime Canvas menyediakan API key otomatis saat string kosong
+                this.voiceName = "Kore";
+                this.volume = 1.0;
+
+                // Web Audio API Context, GainNode & AnalyserNode untuk Visualizer Real-Time
+                this.audioCtx = null;
+                this.gainNode = null;
+                this.analyserNode = null;
+                this.activeSourceNode = null;
+                this.vizRafId = null;
+
+                // Cache AudioBuffer di RAM (key: `${voiceName}::${text}`)
+                this.bufferCache = new Map();
+                this.inFlightPromises = new Map();
+
+                this.totalPhrases = STAGES.length * 3;
+                this.cachedCount = 0;
+                this.playToken = 0;
+            }
+
+            ensureAudioContext() {
+                if (!this.audioCtx) {
+                    const Ctx = window.AudioContext || window.webkitAudioContext;
+                    this.audioCtx = new Ctx();
+                    this.gainNode = this.audioCtx.createGain();
+                    this.gainNode.gain.value = this.volume;
+
+                    this.analyserNode = this.audioCtx.createAnalyser();
+                    this.analyserNode.fftSize = 64;
+                    this.analyserNode.smoothingTimeConstant = 0.65;
+
+                    this.gainNode.connect(this.analyserNode);
+                    this.analyserNode.connect(this.audioCtx.destination);
+                }
+                if (this.audioCtx.state === "suspended") {
+                    this.audioCtx.resume().catch(() => {});
+                }
+            }
+
+            setVolume(val) {
+                this.volume = val;
+                if (this.gainNode && this.audioCtx) {
+                    this.gainNode.gain.setTargetAtTime(val, this.audioCtx.currentTime, 0.02);
+                }
+            }
+
+            setVoicePersona(newVoice) {
+                if (this.voiceName === newVoice) return;
+                this.voiceName = newVoice;
+                this.updatePreloadStatusUI();
+                this.precacheAllPhrases();
+            }
+
+            getCacheKey(text) {
+                return `${this.voiceName}::${text}`;
+            }
+
+            // Dekode Base64 PCM 16-bit Signed Little-Endian 24kHz langsung ke AudioBuffer
+            pcmBase64ToAudioBuffer(base64Data, sampleRate = 24000) {
+                this.ensureAudioContext();
+                const binaryStr = atob(base64Data);
+                const byteLen = binaryStr.length;
+                const bytes = new Uint8Array(byteLen);
+                for (let i = 0; i < byteLen; i++) {
+                    bytes[i] = binaryStr.charCodeAt(i);
+                }
+                const int16 = new Int16Array(bytes.buffer);
+                const frameCount = int16.length;
+                const audioBuffer = this.audioCtx.createBuffer(1, frameCount, sampleRate);
+                const channelData = audioBuffer.getChannelData(0);
+
+                for (let i = 0; i < frameCount; i++) {
+                    channelData[i] = int16[i] / 32768.0;
+                }
+                return audioBuffer;
+            }
+
+            async fetchGeminiAudioBuffer(text) {
+                const key = this.getCacheKey(text);
+                if (this.bufferCache.has(key)) {
+                    return this.bufferCache.get(key);
+                }
+                if (this.inFlightPromises.has(key)) {
+                    return this.inFlightPromises.get(key);
+                }
+
+                const fetchPromise = (async () => {
+                    const models = ["gemini-2.5-flash-preview-tts", "gemini-2.5-flash"];
+                    const promptInstruction = `Bacakan dengan suara wanita perawat Indonesia yang hangat, ramah, jelas, natural, dan tenang (kecepatan sedang): "${text}"`;
+
+                    for (const modelName of models) {
+                        const url = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${this.apiKey}`;
+                        const payload = {
+                            contents: [{
+                                parts: [{ text: promptInstruction }]
+                            }],
+                            generationConfig: {
+                                responseModalities: ["AUDIO"],
+                                speechConfig: {
+                                    voiceConfig: {
+                                        prebuiltVoiceConfig: {
+                                            voiceName: this.voiceName
+                                        }
+                                    }
+                                }
+                            }
+                        };
+
+                        // Retry dengan exponential backoff tanpa spam error
+                        for (let attempt = 0; attempt < 3; attempt++) {
+                            try {
+                                const response = await fetch(url, {
+                                    method: "POST",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify(payload)
+                                });
+
+                                if (!response.ok) {
+                                    if (response.status === 429 || response.status >= 500) {
+                                        await new Promise(r => setTimeout(r, 800 * Math.pow(2, attempt)));
+                                        continue;
+                                    }
+                                    break; // Coba model fallback berikutnya
+                                }
+
+                                const result = await response.json();
+                                const part = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+                                const b64 = part?.inlineData?.data;
+                                const mime = part?.inlineData?.mimeType || "audio/L16;rate=24000";
+
+                                if (b64) {
+                                    const rateMatch = mime.match(/rate=(\d+)/);
+                                    const sampleRate = rateMatch ? parseInt(rateMatch[1], 10) : 24000;
+                                    const audioBuffer = this.pcmBase64ToAudioBuffer(b64, sampleRate);
+                                    this.bufferCache.set(key, audioBuffer);
+                                    this.updatePreloadStatusUI();
+                                    return audioBuffer;
+                                }
+                            } catch (err) {
+                                await new Promise(r => setTimeout(r, 700 * Math.pow(2, attempt)));
+                            }
+                        }
+                    }
+                    return null;
+                })().finally(() => {
+                    this.inFlightPromises.delete(key);
+                });
+
+                this.inFlightPromises.set(key, fetchPromise);
+                return fetchPromise;
+            }
+
+            // Pre-cache otomatis semua 15 kalimat tahapan di latar belakang
+            async precacheAllPhrases() {
+                const tasks = [];
+                const moments = ["activated", "warning", "completed"];
+
+                // Prioritaskan tahap aktif saat ini lebih dulu agar siap seketika
+                const orderedStages = [
+                    STAGES[currentStageIdx],
+                    ...STAGES.filter((_, idx) => idx !== currentStageIdx)
+                ];
+
+                for (const stage of orderedStages) {
+                    for (const m of moments) {
+                        const text = buildMomentSpeech(stage, m);
+                        if (!this.bufferCache.has(this.getCacheKey(text))) {
+                            tasks.push(text);
+                        }
+                    }
+                }
+
+                // Jalankan worker paralel (3 request serentak) agar cepat selesai tanpa throttling
+                const concurrency = 3;
+                let cursor = 0;
+                const worker = async () => {
+                    while (cursor < tasks.length) {
+                        const idx = cursor++;
+                        await this.fetchGeminiAudioBuffer(tasks[idx]);
+                    }
+                };
+
+                await Promise.all(Array.from({ length: concurrency }, () => worker()));
+                this.updatePreloadStatusUI();
+            }
+
+            updatePreloadStatusUI() {
+                let readyForVoice = 0;
+                const moments = ["activated", "warning", "completed"];
+                STAGES.forEach(s => {
+                    moments.forEach(m => {
+                        if (this.bufferCache.has(this.getCacheKey(buildMomentSpeech(s, m)))) {
+                            readyForVoice++;
+                        }
+                    });
+                });
+                this.cachedCount = readyForVoice;
+
+                const headerPill = document.getElementById("headerAudioStatusPill");
+                const headerTxt = document.getElementById("headerAudioStatusText");
+                const deviceBadge = document.getElementById("deviceAudioBadge");
+
+                if (readyForVoice >= this.totalPhrases) {
+                    headerPill.classList.add("ready");
+                    headerTxt.textContent = "SUARA MANUSIA HD AKTIF (15/15 SIAP 0ms)";
+                    deviceBadge.classList.add("hd-ready");
+                    deviceBadge.textContent = "SUARA MANUSIA HD AKTIF";
+                } else if (readyForVoice > 0) {
+                    headerPill.classList.add("ready");
+                    headerTxt.textContent = `SUARA MANUSIA HD SIAP (${readyForVoice}/${this.totalPhrases})`;
+                    deviceBadge.classList.add("hd-ready");
+                    deviceBadge.textContent = `SUARA HD (${readyForVoice}/${this.totalPhrases})`;
+                } else {
+                    headerPill.classList.remove("ready");
+                    headerTxt.textContent = "MENYIAPKAN SUARA MANUSIA HD...";
+                    deviceBadge.classList.remove("hd-ready");
+                    deviceBadge.textContent = "MENYIAPKAN SUARA...";
+                }
+            }
+
+            stopAllPlayback() {
+                this.playToken++;
+                if (this.activeSourceNode) {
+                    try {
+                        this.activeSourceNode.stop();
+                        this.activeSourceNode.disconnect();
+                    } catch (e) {}
+                    this.activeSourceNode = null;
+                }
+                if ("speechSynthesis" in window) {
+                    try {
+                        window.speechSynthesis.cancel();
+                    } catch (e) {}
+                }
+                this.stopVisualizerLoop();
+                setVisualizerSpeaking(false);
+            }
+
+            startVisualizerLoop() {
+                this.stopVisualizerLoop();
+                if (!this.analyserNode) return;
+
+                const dataArray = new Uint8Array(this.analyserNode.frequencyBinCount);
+                const barEls = [
+                    document.getElementById("vbar1"),
+                    document.getElementById("vbar2"),
+                    document.getElementById("vbar3"),
+                    document.getElementById("vbar4"),
+                    document.getElementById("vbar5"),
+                    document.getElementById("vbar6")
+                ];
+
+                const animateBars = () => {
+                    if (!this.analyserNode) return;
+                    this.analyserNode.getByteFrequencyData(dataArray);
+                    for (let i = 0; i < barEls.length; i++) {
+                        if (!barEls[i]) continue;
+                        const val = dataArray[i * 2] || 0;
+                        const h = Math.max(3, Math.min(15, Math.round((val / 255) * 15)));
+                        barEls[i].style.height = `${h}px`;
+                    }
+                    this.vizRafId = requestAnimationFrame(animateBars);
+                };
+
+                this.vizRafId = requestAnimationFrame(animateBars);
+            }
+
+            stopVisualizerLoop() {
+                if (this.vizRafId !== null) {
+                    cancelAnimationFrame(this.vizRafId);
+                    this.vizRafId = null;
+                }
+                for (let i = 1; i <= 6; i++) {
+                    const el = document.getElementById(`vbar${i}`);
+                    if (el) el.style.height = "3px";
+                }
+            }
+
+            playAudioBufferNow(audioBuffer, text, momentType, token) {
+                if (token !== this.playToken) return;
+                this.ensureAudioContext();
+
+                const source = this.audioCtx.createBufferSource();
+                source.buffer = audioBuffer;
+                source.connect(this.gainNode);
+                this.activeSourceNode = source;
+
+                setVisualizerSpeaking(true);
+                this.startVisualizerLoop();
+
+                source.onended = () => {
+                    if (token === this.playToken) {
+                        this.activeSourceNode = null;
+                        this.stopVisualizerLoop();
+                        setVisualizerSpeaking(false);
+                        updateCaptionUI(text, momentType, false);
+                    }
+                };
+
+                source.start(0);
+            }
+
+            // Fallback Lapis 1 & 2 jika Gemini AudioBuffer masih dalam proses unduh atau offline
+            playLayeredFallback(text, momentType, token) {
+                if (token !== this.playToken) return;
+                this.ensureAudioContext();
+
+                // Bunyikan melodic notification chime + speech-cadence tone agar speaker tidak pernah bisu
+                this.playMelodicSpeechCadence(momentType);
+
+                // Coba juga Web Speech API id-ID jika tersedia di browser pengguna
+                if ("speechSynthesis" in window) {
+                    try {
+                        const voices = window.speechSynthesis.getVoices() || [];
+                        const idVoice = voices.find(v => (v.lang || "").toLowerCase().startsWith("id"));
+                        const utt = new SpeechSynthesisUtterance(text);
+                        if (idVoice) utt.voice = idVoice;
+                        utt.lang = "id-ID";
+                        utt.volume = Math.min(1.0, this.volume);
+                        utt.rate = 0.98;
+                        utt.onend = () => {
+                            if (token === this.playToken) {
+                                setVisualizerSpeaking(false);
+                                updateCaptionUI(text, momentType, false);
+                            }
+                        };
+                        window.speechSynthesis.speak(utt);
+                    } catch (e) {}
+                }
+            }
+
+            playMelodicSpeechCadence(momentType) {
+                try {
+                    this.ensureAudioContext();
+                    const now = this.audioCtx.currentTime;
+                    const patterns = {
+                        activated: [523.25, 659.25, 783.99, 1046.5],
+                        warning:   [659.25, 587.33, 659.25, 783.99],
+                        completed: [523.25, 783.99, 659.25, 1046.5]
+                    };
+                    const notes = patterns[momentType] || patterns.activated;
+
+                    notes.forEach((freq, idx) => {
+                        const osc = this.audioCtx.createOscillator();
+                        const env = this.audioCtx.createGain();
+                        osc.type = "triangle";
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.14);
+
+                        env.gain.setValueAtTime(0.001, now + idx * 0.14);
+                        env.gain.exponentialRampToValueAtTime(0.24, now + idx * 0.14 + 0.03);
+                        env.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.14 + 0.28);
+
+                        osc.connect(env);
+                        env.connect(this.gainNode);
+                        osc.start(now + idx * 0.14);
+                        osc.stop(now + idx * 0.14 + 0.3);
+                    });
+                } catch (e) {}
+            }
+
+            // Dipanggil sinkron pada 0ms saat layar LED berubah
+            async speakHumanSync(text, momentType) {
+                this.ensureAudioContext();
+                this.stopAllPlayback();
+                const currentToken = this.playToken;
+
+                updateCaptionUI(text, momentType, true);
+                setVisualizerSpeaking(true);
+
+                const key = this.getCacheKey(text);
+                const cachedBuffer = this.bufferCache.get(key);
+
+                // Jika sudah ada di RAM Cache -> Putar dalam 0ms!
+                if (cachedBuffer) {
+                    this.playAudioBufferNow(cachedBuffer, text, momentType, currentToken);
+                    return;
+                }
+
+                // Jika belum ada di RAM (misal klik sangat cepat saat awal load):
+                // Putar fallback seketika sambil mengambil Gemini Audio HD untuk putaran berikutnya
+                this.playLayeredFallback(text, momentType, currentToken);
+
+                const fetchedBuffer = await this.fetchGeminiAudioBuffer(text);
+                if (fetchedBuffer && currentToken === this.playToken) {
+                    // Jika audio HD selesai diunduh, langsung putar suara manusia HD
+                    if ("speechSynthesis" in window) {
+                        try { window.speechSynthesis.cancel(); } catch (e) {}
+                    }
+                    this.playAudioBufferNow(fetchedBuffer, text, momentType, currentToken);
+                }
+            }
+        }
+
+        /* ==========================================================================
+           3. STATE & DRIFT-FREE LOCKSTEP CLOCK (performance.now + requestAnimationFrame)
+           ========================================================================== */
+        const voiceEngine = new GeminiHumanVoiceEngine();
+
+        let currentStageIdx = 0;
+        let durationSec = 15;
+        let warningThresholdSetting = "auto";
+        let systemState = "IDLE"; // "IDLE" | "ACTIVE" | "WARNING" | "COMPLETED"
+
+        let stageStartPerfMs = 0;
+        let remainingMs = durationSec * 1000;
+        let warningTriggeredInCycle = false;
+        let rafHandle = null;
+        let complianceLogs = [];
+
+        function getEffectiveWarningThresholdSec() {
+            if (warningThresholdSetting !== "auto") {
+                return Math.min(parseInt(warningThresholdSetting, 10), Math.max(2, durationSec - 1));
+            }
+            if (durationSec <= 15) return 5;
+            if (durationSec <= 25) return 7;
+            if (durationSec <= 45) return 10;
+            return 60;
+        }
+
+        /* ==========================================================================
+           4. TIGA MOMEN PENGINGAT SINKRON + TOMBOL TES SUARA & ULANGI
+           ========================================================================== */
+        function toggleActivateStage() {
+            voiceEngine.ensureAudioContext();
+            if (systemState === "ACTIVE" || systemState === "WARNING") {
+                deactivateSystem();
+            } else {
+                activateCurrentStage();
+            }
+        }
+
+        // MOMEN 1: SAAT DIAKTIFKAN
+        function activateCurrentStage() {
+            voiceEngine.ensureAudioContext();
+            const stage = STAGES[currentStageIdx];
+
+            systemState = "ACTIVE";
+            warningTriggeredInCycle = false;
+            remainingMs = durationSec * 1000;
+            stageStartPerfMs = performance.now();
+
+            syncDeviceVisualState("ACTIVE");
+            updateCountdownAndProgressUI(remainingMs);
+            voiceEngine.speakHumanSync(buildMomentSpeech(stage, "activated"), "activated");
+            appendSyncLog("DIAKTIFKAN", `Tahap ${stage.num}: ${stage.movementName}`);
+
+            startLockstepLoop();
+        }
+
+        // MOMEN 2: KETIKA MAU SELESAI
+        function triggerWarningMoment() {
+            if (warningTriggeredInCycle) return;
+            warningTriggeredInCycle = true;
+            systemState = "WARNING";
+
+            const stage = STAGES[currentStageIdx];
+            syncDeviceVisualState("WARNING");
+            voiceEngine.speakHumanSync(buildMomentSpeech(stage, "warning"), "warning");
+            appendSyncLog("MAU SELESAI", `Tahap ${stage.num}: Bersiap mengakhiri ${stage.movementName}`);
+        }
+
+        // MOMEN 3: SAAT SELESAI
+        function triggerCompletedMoment(source = "timer") {
+            voiceEngine.ensureAudioContext();
+            stopLockstepLoop();
+
+            const stage = STAGES[currentStageIdx];
+            systemState = "COMPLETED";
+            remainingMs = 0;
+
+            syncDeviceVisualState("COMPLETED");
+            updateCountdownAndProgressUI(0);
+            voiceEngine.speakHumanSync(buildMomentSpeech(stage, "completed"), "completed");
+
+            const noteSuffix = source === "manual" ? " (Konfirmasi Manual)" : " (Waktu Tercapai)";
+            appendSyncLog("SELESAI", `Tahap ${stage.num}: ${stage.movementName}${noteSuffix}`);
+        }
+
+        function deactivateSystem() {
+            stopLockstepLoop();
+            voiceEngine.stopAllPlayback();
+            systemState = "IDLE";
+            warningTriggeredInCycle = false;
+            remainingMs = durationSec * 1000;
+
+            syncDeviceVisualState("IDLE");
+            updateCountdownAndProgressUI(remainingMs);
+            updateCaptionUI(
+                "Perangkat dinonaktifkan. Tekan 'AKTIFKAN TAHAP' untuk memulai kembali.",
+                "idle",
+                false
+            );
+        }
+
+        function repeatCurrentStageVoice() {
+            voiceEngine.ensureAudioContext();
+            const stage = STAGES[currentStageIdx];
+            const momentToSpeak = systemState === "WARNING"
+                ? "warning"
+                : systemState === "COMPLETED"
+                    ? "completed"
+                    : "activated";
+            voiceEngine.speakHumanSync(buildMomentSpeech(stage, momentToSpeak), momentToSpeak);
+        }
+
+        function testSpeakerButton() {
+            voiceEngine.ensureAudioContext();
+            const stage = STAGES[currentStageIdx];
+            voiceEngine.speakHumanSync(buildMomentSpeech(stage, "activated"), "activated");
+        }
+
+        function selectStage(index) {
+            voiceEngine.ensureAudioContext();
+            currentStageIdx = index;
+            renderStageButtonsAndCards();
+            voiceEngine.precacheAllPhrases();
+
+            if (systemState === "ACTIVE" || systemState === "WARNING") {
+                activateCurrentStage();
+            } else {
+                systemState = "IDLE";
+                warningTriggeredInCycle = false;
+                remainingMs = durationSec * 1000;
+                syncDeviceVisualState("IDLE");
+                updateCountdownAndProgressUI(remainingMs);
+
+                // Langsung bunyikan pratinjau tahap yang baru dipilih agar pasien/perawat mendengar
+                const stage = STAGES[currentStageIdx];
+                voiceEngine.speakHumanSync(buildMomentSpeech(stage, "activated"), "activated");
+            }
+        }
+
+        function instantTestMoment(momentType) {
+            voiceEngine.ensureAudioContext();
+            const stage = STAGES[currentStageIdx];
+
+            if (momentType === "activated") {
+                syncDeviceVisualState("ACTIVE", true);
+                voiceEngine.speakHumanSync(buildMomentSpeech(stage, "activated"), "activated");
+            } else if (momentType === "warning") {
+                syncDeviceVisualState("WARNING", true);
+                voiceEngine.speakHumanSync(buildMomentSpeech(stage, "warning"), "warning");
+            } else if (momentType === "completed") {
+                syncDeviceVisualState("COMPLETED", true);
+                voiceEngine.speakHumanSync(buildMomentSpeech(stage, "completed"), "completed");
+            }
+        }
+
+        /* ==========================================================================
+           5. LOCKSTEP REQUESTANIMATIONFRAME LOOP (DRIFT-FREE DELTA CLOCK)
+           ========================================================================== */
+        function startLockstepLoop() {
+            stopLockstepLoop();
+            const tick = (nowPerfMs) => {
+                if (systemState !== "ACTIVE" && systemState !== "WARNING") return;
+
+                const elapsedMs = nowPerfMs - stageStartPerfMs;
+                const totalMs = durationSec * 1000;
+                remainingMs = Math.max(0, totalMs - elapsedMs);
+
+                updateCountdownAndProgressUI(remainingMs);
+
+                const warnThresholdMs = getEffectiveWarningThresholdSec() * 1000;
+                if (!warningTriggeredInCycle && remainingMs <= warnThresholdMs && remainingMs > 0) {
+                    triggerWarningMoment();
+                }
+
+                if (remainingMs <= 0) {
+                    triggerCompletedMoment("timer");
+                    return;
+                }
+
+                rafHandle = requestAnimationFrame(tick);
+            };
+
+            rafHandle = requestAnimationFrame(tick);
+        }
+
+        function stopLockstepLoop() {
+            if (rafHandle !== null) {
+                cancelAnimationFrame(rafHandle);
+                rafHandle = null;
+            }
+        }
+
+        /* ==========================================================================
+           6. SINKRONISASI VISUAL LED, LAMPU INDIKATOR & PROGRESS BAR
+           ========================================================================== */
+        function syncDeviceVisualState(state, isPreviewOnly = false) {
+            const stage = STAGES[currentStageIdx];
+            const chassis = document.getElementById("ledChassis");
+            const lampActive = document.getElementById("lampActive");
+            const lampWarning = document.getElementById("lampWarning");
+            const lampCompleted = document.getElementById("lampCompleted");
+            const stateText = document.getElementById("ledSystemStateText");
+            const banner = document.getElementById("momentBannerLed");
+            const bannerText = document.getElementById("momentBannerText");
+            const marqueeRunner = document.getElementById("ledMarqueeRunner");
+            const stageBadge = document.getElementById("ledStageBadge");
+            const bigCountdown = document.getElementById("bigCountdownText");
+            const progressBar = document.getElementById("timeProgressBar");
+            const btnToggle = document.getElementById("btnToggleActivate");
+            const btnIcon = document.getElementById("btnActivateIcon");
+            const btnLabel = document.getElementById("btnActivateLabel");
+
+            chassis.classList.remove("state-active", "state-warning", "state-completed");
+            lampActive.className = "lamp-item";
+            lampWarning.className = "lamp-item";
+            lampCompleted.className = "lamp-item";
+            banner.className = "moment-banner-led";
+            bigCountdown.classList.remove("is-warning", "is-completed");
+            progressBar.classList.remove("is-warning", "is-completed");
+
+            stageBadge.textContent = `TAHAP ${stage.num} (${stage.timeWindow})`;
+
+            if (state === "ACTIVE") {
+                chassis.classList.add("state-active");
+                lampActive.classList.add("lit", "lit-green");
+                stateText.textContent = "AKTIF";
+                stateText.style.color = "#10b981";
+                banner.classList.add("moment-active");
+                bannerText.textContent = `SEDANG DILAKUKAN: TAHAP ${stage.num} — ${stage.movementName.toUpperCase()}`;
+                marqueeRunner.textContent = `SEDANG BERJALAN — ${stage.ledText}`;
+            } else if (state === "WARNING") {
+                chassis.classList.add("state-warning");
+                lampActive.classList.add("lit", "lit-green");
+                lampWarning.classList.add("lit", "lit-amber");
+                stateText.textContent = "MAU SELESAI";
+                stateText.style.color = "#fbbf24";
+                banner.classList.add("moment-warning");
+                bannerText.textContent = `MENJELANG SELESAI — BERSIAP MENGAKHIRI TAHAP ${stage.num}`;
+                marqueeRunner.textContent = `MENJELANG SELESAI! BERSIAP MENGAKHIRI: ${stage.movementName.toUpperCase()} •`;
+                bigCountdown.classList.add("is-warning");
+                progressBar.classList.add("is-warning");
+            } else if (state === "COMPLETED") {
+                chassis.classList.add("state-completed");
+                lampCompleted.classList.add("lit", "lit-cyan");
+                stateText.textContent = "SELESAI";
+                stateText.style.color = "#38bdf8";
+                banner.classList.add("moment-completed");
+                bannerText.textContent = `TAHAP SELESAI — ${stage.movementName.toUpperCase()} SUDAH DILAKUKAN`;
+                marqueeRunner.textContent = `TAHAP ${stage.num} SELESAI! GERAKAN ${stage.movementName.toUpperCase()} SUDAH DILAKUKAN •`;
+                bigCountdown.classList.add("is-completed");
+                progressBar.classList.add("is-completed");
+            } else {
+                stateText.textContent = "SIAGA";
+                stateText.style.color = "#94a3b8";
+                bannerText.textContent = `SIAP DIAKTIFKAN: TAHAP ${stage.num} (${stage.movementName.toUpperCase()})`;
+                marqueeRunner.textContent = stage.ledText;
+            }
+
+            if (!isPreviewOnly) {
+                const isRunning = systemState === "ACTIVE" || systemState === "WARNING";
+                btnToggle.classList.toggle("is-running", isRunning);
+                btnIcon.innerHTML = isRunning ? "&#9632;" : "&#9654;";
+                btnLabel.textContent = isRunning ? "NONAKTIFKAN" : "AKTIFKAN TAHAP";
+            }
+        }
+
+        function updateCountdownAndProgressUI(remMs) {
+            const totalMs = durationSec * 1000;
+            const ratio = totalMs > 0 ? Math.max(0, Math.min(1, remMs / totalMs)) : 0;
+
+            document.getElementById("bigCountdownText").textContent = formatMsDisplay(remMs);
+            document.getElementById("timeProgressBar").style.transform = `scaleX(${ratio.toFixed(4)})`;
+        }
+
+        function formatMsDisplay(ms) {
+            const totalTenths = Math.ceil(ms / 100);
+            const tenths = totalTenths % 10;
+            const totalSec = Math.floor(totalTenths / 10);
+            const hrs = Math.floor(totalSec / 3600);
+            const mins = Math.floor((totalSec % 3600) / 60);
+            const secs = totalSec % 60;
+
+            if (hrs > 0) {
+                return `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+            }
+            return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+        }
+
+        function setVisualizerSpeaking(isSpeaking) {
+            const viz = document.getElementById("ledAudioViz");
+            const vizTxt = document.getElementById("ledAudioVizText");
+            const captionBox = document.getElementById("speechCaptionBox");
+
+            viz.classList.toggle("speaking", isSpeaking);
+            captionBox.classList.toggle("speaking", isSpeaking);
+            vizTxt.textContent = isSpeaking ? "SUARA HD BERBICARA" : "AUDIO SIAP";
+        }
+
+        function updateCaptionUI(text, momentType, isSpeakingNow) {
+            const lbl = document.getElementById("captionMomentLabel");
+            const body = document.getElementById("captionSentenceText");
+
+            const labelMap = {
+                activated: isSpeakingNow ? "Suara Manusia HD — Momen Diaktifkan:" : "Momen Diaktifkan:",
+                warning: isSpeakingNow ? "Suara Manusia HD — Pengingat Mau Selesai:" : "Pengingat Mau Selesai:",
+                completed: isSpeakingNow ? "Suara Manusia HD — Konfirmasi Selesai:" : "Konfirmasi Selesai:",
+                idle: "Transkrip Suara Manusia HD (Zero-Delay):"
+            };
+            lbl.textContent = labelMap[momentType] || labelMap.idle;
+            body.textContent = momentType === "idle" ? text : `"${text}"`;
+        }
+
+        /* ==========================================================================
+           7. RENDER DAFTAR TAHAP, PENGATURAN & LOG KEPATUHAN
+           ========================================================================== */
+        function renderStageButtonsAndCards() {
+            const strip = document.getElementById("quickStageStrip");
+            strip.innerHTML = STAGES.map((s, idx) => `
+                <button type="button" class="quick-stage-btn ${idx === currentStageIdx ? "selected" : ""}" onclick="selectStage(${idx})">
+                    <span class="qs-num">Tahap ${s.num}</span>
+                    <span class="qs-name">${s.shortName}</span>
+                </button>
+            `).join("");
+
+            const list = document.getElementById("stageListContainer");
+            list.innerHTML = STAGES.map((s, idx) => {
+                const isSel = idx === currentStageIdx;
+                return `
+                    <button type="button" class="stage-row-card ${isSel ? "selected" : ""}" onclick="selectStage(${idx})">
+                        <div>
+                            <span class="time-pill">${s.timeWindow}</span>
+                            <div class="stage-row-title">Tahap ${s.num}: ${s.movementName}</div>
+                            <div class="stage-row-sub">Suara manusia HD otomatis mengingatkan saat aktif, mau selesai, dan selesai.</div>
+                        </div>
+                        <div style="font-size: 0.74rem; font-weight: 800; color: ${isSel ? "#6ee7b7" : "#64748b"}; white-space: nowrap;">
+                            ${isSel ? "● DIPILIH" : "Pilih"}
+                        </div>
+                    </button>
+                `;
+            }).join("");
+        }
+
+        function onDurationChange(val) {
+            durationSec = parseInt(val, 10);
+            if (systemState === "ACTIVE" || systemState === "WARNING") {
+                activateCurrentStage();
+            } else {
+                remainingMs = durationSec * 1000;
+                updateCountdownAndProgressUI(remainingMs);
+            }
+        }
+
+        function onWarningThresholdChange(val) {
+            warningThresholdSetting = val;
+        }
+
+        function onPersonaChange(val) {
+            voiceEngine.setVoicePersona(val);
+        }
+
+        function onVolumeChange(val) {
+            const v = parseFloat(val);
+            voiceEngine.setVolume(v);
+            document.getElementById("volumeValueText").textContent = `${Math.round(v * 100)}%`;
+        }
+
+        function onMarqueeSpeedChange(dur) {
+            document.documentElement.style.setProperty("--marquee-duration", dur);
+        }
+
+        function setLedColor(colorKey) {
+            const palette = {
+                amber:   { fg: "#fbbf24", glow: "rgba(251, 191, 36, 0.85)", soft: "rgba(245, 158, 11, 0.28)" },
+                emerald: { fg: "#34d399", glow: "rgba(52, 211, 153, 0.85)", soft: "rgba(16, 185, 129, 0.28)" },
+                red:     { fg: "#f87171", glow: "rgba(248, 113, 113, 0.9)", soft: "rgba(239, 68, 68, 0.34)" }
+            };
+            const c = palette[colorKey] || palette.amber;
+            document.documentElement.style.setProperty("--led-fg", c.fg);
+            document.documentElement.style.setProperty("--led-glow", c.glow);
+            document.documentElement.style.setProperty("--led-glow-soft", c.soft);
+
+            document.querySelectorAll(".swatch-btn").forEach(btn => {
+                btn.classList.toggle("active", btn.dataset.led === colorKey);
+            });
+        }
+
+        function appendSyncLog(momentLabel, detail) {
+            const timeStr = getExactTimeString();
+            complianceLogs.unshift({ timeStr, momentLabel, detail });
+            renderSyncLogs();
+        }
+
+        function renderSyncLogs() {
+            const tbody = document.getElementById("syncLogBody");
+            if (complianceLogs.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="3" style="text-align: center; color: #64748b; padding: 1.2rem;">
+                            Belum ada log kepatuhan. Tekan "AKTIFKAN TAHAP" untuk memulai sesi mobilisasi.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = complianceLogs.map(row => {
+                let chipClass = "chip-active";
+                if (row.momentLabel === "MAU SELESAI") chipClass = "chip-warning";
+                if (row.momentLabel === "SELESAI") chipClass = "chip-done";
+                return `
+                    <tr>
+                        <td style="font-family: monospace; white-space: nowrap;">${row.timeStr}</td>
+                        <td style="white-space: nowrap;"><span class="moment-chip ${chipClass}">${row.momentLabel}</span></td>
+                        <td>${row.detail}</td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        function clearLogs() {
+            complianceLogs = [];
+            renderSyncLogs();
+        }
+
+        /* ==========================================================================
+           8. JAM DIGITAL REAL-TIME & INISIALISASI PRE-CACHE LATAR BELAKANG
+           ========================================================================== */
+        function getExactTimeString() {
+            const d = new Date();
+            const hh = String(d.getHours()).padStart(2, "0");
+            const mm = String(d.getMinutes()).padStart(2, "0");
+            const ss = String(d.getSeconds()).padStart(2, "0");
+            return `${hh}:${mm}:${ss}`;
+        }
+
+        setInterval(() => {
+            document.getElementById("realTimeClock").textContent = getExactTimeString();
+        }, 250);
+
+        window.addEventListener("DOMContentLoaded", () => {
+            document.getElementById("realTimeClock").textContent = getExactTimeString();
+            renderStageButtonsAndCards();
+            renderSyncLogs();
+            syncDeviceVisualState("IDLE");
+            updateCountdownAndProgressUI(durationSec * 1000);
+
+            // Mulai mengunduh & menyimpan 15 audio suara manusia HD ke RAM di latar belakang
+            voiceEngine.precacheAllPhrases();
+        });
+
+        // Buka kunci AudioContext pada interaksi klik/sentuhan pertama
+        window.addEventListener("pointerdown", () => {
+            voiceEngine.ensureAudioContext();
+        }, { once: true });
+    </script>
+</body>
+</html>

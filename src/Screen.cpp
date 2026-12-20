@@ -10,9 +10,21 @@ static MD_Parola matrix(MD_MAX72XX::FC16_HW, cfg::data, cfg::clk, cfg::cs, 4);
 static RTC_DS3231 rtc;
 static char digits[8];
 
+static uint32_t testAt;
+static bool testing, refresh;
+uint32_t clockTime() { return rtc.now().unixtime(); }
+void sync(uint32_t epoch) { rtc.adjust(DateTime(epoch)); }
+void apply() { matrix.setIntensity(settings.brightness); refresh=true; }
+void test() {
+  testing=true;
+  testAt=millis();
+  matrix.displayClear();
+  matrix.print("8888");
+}
+
 bool begin() {
   matrix.begin();
-  matrix.setIntensity(3);
+  apply();
   matrix.setTextAlignment(PA_CENTER);
   matrix.print("BOOT");
   Wire.begin(cfg::sda, cfg::scl);
@@ -27,8 +39,10 @@ void render(const Session &s, uint32_t now, const char *error) {
   static uint32_t since = 0, sampled = 0;
   static bool scrolling = false;
   static int last = -1;
-  const bool changed = previous != s.phase || index != s.index;
+  if (testing && s.phase == Phase::Idle && now-testAt<2000) return;
+  const bool changed = refresh || testing || previous != s.phase || index != s.index;
   const bool alternate = s.phase == Phase::Idle || s.phase == Phase::Running;
+  testing=refresh=false;
   if (changed) {
     scrolling = s.phase != Phase::Running && s.phase != Phase::Beep &&
                 (s.phase != Phase::Idle || index != cfg::count);
@@ -63,7 +77,7 @@ void render(const Session &s, uint32_t now, const char *error) {
     if (s.phase == Phase::Confirm) text = "KONFIRMASI";
     if (s.phase == Phase::Done) text = "SELESAI";
     if (s.phase == Phase::Fault) text = error;
-    matrix.displayScroll(text, PA_LEFT, PA_SCROLL_LEFT, 35);
+    matrix.displayScroll(text, PA_LEFT, PA_SCROLL_LEFT, settings.speed);
     return;
   }
 
