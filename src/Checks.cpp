@@ -1,0 +1,49 @@
+// Pengujian saat kompilasi, tanpa memakai RAM board.
+#include "Buttons.h"
+
+constexpr bool testButtons() {
+  Button b(cfg::next);
+  return b.update(true, 0) == Key::None && b.update(false, 10) == Key::None &&
+         b.update(true, 20) == Key::None && b.update(true, 50) == Key::Press &&
+         b.update(false, 100) == Key::None && b.update(false, 130) == Key::Tap &&
+         b.update(true, 200) == Key::None && b.update(true, 230) == Key::Press &&
+         b.update(true, 2199) == Key::None && b.update(true, 2200) == Key::Hold &&
+         b.update(false, 2400) == Key::None && b.update(false, 2430) == Key::None;
+}
+
+constexpr bool testSession() {
+  Session s;
+  for (unsigned i = 0; i < cfg::count; ++i) {
+    if (s.index != i) return false;
+    s.update(0, Key::Tap, false);
+  }
+  if (s.index != 0) return false;
+  uint32_t t = 0xffffff00U; // Lewati rollover millis().
+  for (unsigned i = 0; i < cfg::count; ++i) {
+    const auto &stage = cfg::stages[i];
+    if (stage.intro != i + 1 || stage.warning != i + 7 || cfg::beep != 13) return false;
+    if (s.update(t, i ? Key::Press : Key::Hold, false) != stage.intro) return false;
+    t += 100;
+    s.update(t, Key::Tap, false);
+    if (s.phase != Phase::Intro) return false;
+    s.update(t, Key::None, true);
+    if (s.remaining(t) != stage.seconds || s.phase != Phase::Running) return false;
+    t += (stage.seconds - stage.warningSeconds) * 1000U;
+    if (s.update(t-1, Key::Press, false) || s.update(t, Key::Hold, false) != stage.warning ||
+        s.update(t+1, Key::Tap, true)) return false;
+    if (s.phase != Phase::Running || !s.warned || s.remaining(t) != stage.warningSeconds)
+      return false;
+    t += stage.warningSeconds * 1000U;
+    if (s.update(t, Key::Press, false) != cfg::beep || s.phase != Phase::Beep) return false;
+    s.update(t+1, Key::Press, false);
+    if (s.phase != Phase::Beep) return false;
+    t += 1000;
+    s.update(t, Key::None, true);
+    if (i+1 < cfg::count && s.phase != Phase::Confirm) return false;
+  }
+  s.update(t, Key::Hold, false);
+  return s.phase == Phase::Done;
+}
+
+static_assert(testButtons(), "Debounce atau tahan 2 detik gagal");
+static_assert(testSession(), "Urutan sesi gagal");

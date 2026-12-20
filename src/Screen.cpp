@@ -1,0 +1,88 @@
+#include <Arduino.h>
+#include <Wire.h>
+#include <RTClib.h>
+#include <SPI.h>
+#include <MD_Parola.h>
+#include "Devices.h"
+
+namespace screen {
+static MD_Parola matrix(MD_MAX72XX::FC16_HW, cfg::data, cfg::clk, cfg::cs, 4);
+static RTC_DS3231 rtc;
+static char digits[8];
+
+bool begin() {
+  matrix.begin();
+  matrix.setIntensity(3);
+  matrix.setTextAlignment(PA_CENTER);
+  matrix.print("BOOT");
+  Wire.begin(cfg::sda, cfg::scl);
+  if (!rtc.begin()) return false;
+  if (rtc.lostPower()) rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
+  return true;
+}
+
+void render(const Session &s, uint32_t now, const char *error) {
+  static Phase previous = Phase::Idle;
+  static unsigned index = cfg::count;
+  static uint32_t since = 0, sampled = 0;
+  static bool scrolling = false;
+  static int last = -1;
+  const bool changed = previous != s.phase || index != s.index;
+  const bool alternate = s.phase == Phase::Idle || s.phase == Phase::Running;
+  if (changed) {
+    scrolling = s.phase != Phase::Running && s.phase != Phase::Beep &&
+                (s.phase != Phase::Idle || index != cfg::count);
+    previous = s.phase;
+    index = s.index;
+    since = now;
+    last = -1;
+    matrix.displayClear();
+  } else if (s.phase == Phase::Running && s.warned) {
+    // Pertahankan MM:SS sejak pengingat berbunyi hingga beep.
+    if (scrolling) {
+      scrolling = false;
+      matrix.displayClear();
+      last = -1;
+    }
+  } else if (scrolling) {
+    if (!matrix.displayAnimate()) return;
+    if (!alternate) {
+      matrix.displayReset();
+      return;
+    }
+    scrolling = false;
+    since = now;
+    last = -1;
+  } else if (alternate && now - since >= 5000 &&
+             (s.phase == Phase::Idle || s.remaining(now) > 5)) {
+    scrolling = true;
+  }
+
+  if (scrolling) {
+    const char *text = s.stage().name;
+    if (s.phase == Phase::Confirm) text = "KONFIRMASI";
+    if (s.phase == Phase::Done) text = "SELESAI";
+    if (s.phase == Phase::Fault) text = error;
+    matrix.displayScroll(text, PA_LEFT, PA_SCROLL_LEFT, 35);
+    return;
+  }
+
+  if (s.phase == Phase::Idle) {
+    if (last >= 0 && now - sampled < 100) return;
+    sampled = now;
+    const DateTime t = rtc.now();
+    if (last == t.second()) return;
+    last = t.second();
+    snprintf(digits, sizeof digits, "%02d%c%02d", t.hour(), last % 2 ? ' ' : ':', t.minute());
+    Serial.printf("%02d/%02d/%04d %02d:%02d:%02d\n", t.day(), t.month(), t.year(),
+                  t.hour(), t.minute(), last);
+  } else {
+    const int left = s.phase == Phase::Beep ? 0 : s.remaining(now);
+    if (last == left) return;
+    last = left;
+    snprintf(digits, sizeof digits, "%02d:%02d", left / 60, left % 60);
+  }
+  matrix.setTextAlignment(PA_CENTER);
+  matrix.print(digits);
+}
+}

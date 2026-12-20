@@ -1,60 +1,46 @@
 #include <Arduino.h>
-#include <Wire.h>
-#include <RTClib.h>
-#include <SPI.h>
-#include <MD_Parola.h>
-#include <MD_MAX72xx.h>
+#include "Buttons.h"
+#include "Devices.h"
 
-constexpr uint8_t CLK_PIN = 6;
-constexpr uint8_t DATA_PIN = 7;
-constexpr uint8_t CS_PIN = 10;
-constexpr uint8_t MAX_DEVICES = 4;
-constexpr uint8_t SDA_PIN = 4;
-constexpr uint8_t SCL_PIN = 5;
-
-MD_Parola display(MD_MAX72XX::FC16_HW, DATA_PIN, CLK_PIN, CS_PIN, MAX_DEVICES);
-RTC_DS3231 rtc;
-int lastSecond = -1;
+Session session;
+Button up(cfg::up), down(cfg::down), nextButton(cfg::next);
+const char *error = "ERROR AUDIO";
 
 void setup() {
   Serial.begin(115200);
-  display.begin();
-  display.setIntensity(3);
-  display.displayClear();
-  display.setTextAlignment(PA_CENTER);
-  display.print("BOOT");
-  delay(1000);
-
-  Wire.begin(SDA_PIN, SCL_PIN);
-  if (!rtc.begin()) {
-    Serial.println("RTC tidak terdeteksi!");
-    display.displayClear();
-    display.print("ERROR");
-    while (true) {
-      delay(1000);
-    }
+  pinMode(up.pin, INPUT_PULLUP);
+  pinMode(down.pin, INPUT_PULLUP);
+  pinMode(nextButton.pin, INPUT_PULLUP);
+  if (!screen::begin()) {
+    error = "ERROR RTC";
+    session.phase = Phase::Fault;
+  } else if (!audio::begin()) {
+    session.phase = Phase::Fault;
   }
-
-  Serial.println("RTC terdeteksi");
-  if (rtc.lostPower()) {
-    Serial.println("Mengatur RTC sesuai waktu kompilasi...");
-    rtc.adjust(DateTime(F(__DATE__), F(__TIME__)));
-  }
-  display.displayClear();
 }
 
 void loop() {
-  const DateTime now = rtc.now();
-  if (now.second() != lastSecond) {
-    lastSecond = now.second();
-    const char separator = now.second() % 2 == 0 ? ':' : ' ';
-    char timeBuffer[6];
-    snprintf(timeBuffer, sizeof(timeBuffer), "%02d%c%02d",
-             now.hour(), separator, now.minute());
-    display.print(timeBuffer);
-    Serial.printf("%02d/%02d/%04d %02d:%02d:%02d\n",
-                  now.day(), now.month(), now.year(),
-                  now.hour(), now.minute(), now.second());
+  const uint32_t now = millis();
+  if (session.phase != Phase::Fault && session.phase != Phase::Done) {
+    const auto event = audio::poll();
+    if (event == audio::Event::Error) {
+      session.phase = Phase::Fault;
+    } else {
+      if (up.update(digitalRead(up.pin) == LOW, now) == Key::Press) audio::volume(1);
+      if (down.update(digitalRead(down.pin) == LOW, now) == Key::Press) audio::volume(-1);
+      static bool suppressNext = false;
+      const bool pressed = digitalRead(nextButton.pin) == LOW;
+      if (session.phase != Phase::Idle && session.phase != Phase::Confirm && pressed)
+        suppressNext = true;
+      Key key = nextButton.update(pressed, now);
+      if (suppressNext) {
+        key = Key::None;
+        if (!pressed && !nextButton.stable) suppressNext = false;
+      }
+      const auto track = session.update(now, key, event == audio::Event::Finished);
+      if (track) audio::play(track);
+    }
   }
-  delay(50);
+  screen::render(session, now, error);
+  delay(2);
 }
