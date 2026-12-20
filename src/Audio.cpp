@@ -1,12 +1,16 @@
 #include <Arduino.h>
 #include <DFRobotDFPlayerMini.h>
 #include "Devices.h"
+#include "Playback.h"
 
 namespace audio {
 static DFRobotDFPlayerMini player;
 static int level = cfg::volume;
 static uint16_t active = 0;
 static uint32_t sent = 0;
+static Playback playback;
+static uint32_t queried;
+static bool waiting;
 
 int currentVolume() { return level; }
 int track() { return active; }
@@ -37,6 +41,9 @@ void play(uint16_t track) {
   player.play(track);
   active = track;
   sent = millis();
+  playback = {};
+  queried = sent;
+  waiting = false;
   Serial.printf("Mulai trek %u\n", track);
 }
 
@@ -49,8 +56,14 @@ Event poll() {
       stop();
       return Event::Error;
     }
-    // Abaikan notifikasi ganda dari trek sebelumnya saat transisi.
-    if (type == DFPlayerPlayFinished && active && millis() - sent >= 150) {
+    bool finished = type == DFPlayerPlayFinished;
+    if (active && waiting && type == DFPlayerFeedBack && player.readCommand() == 0x42) {
+      waiting = false;
+      finished = playback.sample(value);
+      if (finished || !playback.playing || millis()-sent < 1500)
+        Serial.printf("[Audio] trek %u status 0x%04X\n",active,value);
+    }
+    if (finished && active && millis() - sent >= 150) {
       Serial.printf("Selesai trek %u setelah %lu ms\n", active,
                     static_cast<unsigned long>(millis() - sent));
       active = 0;
@@ -58,8 +71,16 @@ Event poll() {
     }
   }
   if (active && millis() - sent > (active == cfg::beep ? 15000UL : 300000UL)) {
+    Serial.printf("[Audio] Timeout trek %u, pernah aktif=%d\n",active,playback.playing);
     stop();
     return Event::Error;
+  }
+  if (active && millis()-queried >= 500) {
+    // Query 0x42 tanpa ACK. Baca jawaban lewat poll agar tombol tetap responsif.
+    static const uint8_t query[] = {0x7e,0xff,6,0x42,0,0,0,0xfe,0xb9,0xef};
+    Serial1.write(query,sizeof query);
+    queried = millis();
+    waiting = true;
   }
   return Event::None;
 }

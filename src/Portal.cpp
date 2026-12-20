@@ -267,6 +267,9 @@ void portalBegin() {
 void portalLoop() {
   if(Serial.available()) {
     const int ch=Serial.read();
+    if(ch=='t') Serial.printf("[SIPORA] fase=%d tahap=%u sisa=%lu trek=%d volume=%d GPIO0=%d GPIO1=%d NEXT=%d\n",
+      int(session.phase),session.index+1,session.phase==Phase::Running ? (unsigned long)session.remaining(millis()) : 0UL,
+      audio::track(),audio::currentVolume(),digitalRead(cfg::up),digitalRead(cfg::down),digitalRead(cfg::next));
     if(originalPower && session.phase==Phase::Idle && (ch=='l' || ch=='m' || ch=='h')) {
       radioPower(ch=='l' ? WIFI_POWER_8_5dBm : ch=='m' ? WIFI_POWER_13dBm : originalPower);
       printWiFi();

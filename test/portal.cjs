@@ -24,6 +24,14 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
 (async()=>{
  await ctx.request();
  assert.equal(elements.start.disabled,false);
+ elements.start.onclick();assert.equal(elements.startPanel.hidden,false);
+ elements.cancelStart.onclick();assert.equal(post,undefined);
+ elements.start.onclick();state.index=2;await ctx.request();
+ elements.acceptStart.onclick();assert.equal(post,undefined);
+ elements.start.onclick();await ctx.request();await elements.acceptStart.onclick();
+ assert.equal(post.action,'start');assert.equal(post.index,'2');
+ assert.equal(elements.startPanel.hidden,true);
+ state.index=0;
  assert.equal(elements.choices.children.length,6);
  assert.equal(ctx.timers().d0,60);
  elements.d0.value='00:60';assert.equal(ctx.timers(),null);
@@ -34,6 +42,7 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
  state.phase=2;await ctx.request();assert.equal(elements.edit.disabled,true);
  assert.equal(elements.start.disabled,true);
  state.phase=4;await ctx.request();assert.equal(elements.start.disabled,false);
+ await elements.start.onclick();assert.equal(post.action,'confirm');
  state.phase=5;await ctx.request();assert.equal(elements.start.disabled,true);
  offline=true;await ctx.request();assert.equal(elements.timer.textContent,'--:--');
  offline=false;state.phase=0;await ctx.request();assert.equal(elements.edit.disabled,false);

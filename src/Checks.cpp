@@ -1,5 +1,19 @@
 // Pengujian saat kompilasi, tanpa memakai RAM board.
 #include "Buttons.h"
+#include "Playback.h"
+
+constexpr bool testPlayback() {
+  Playback p;
+  return !p.sample(0x0200) && !p.sample(0x0200) && !p.sample(0x0201) &&
+    !p.sample(0x0200) && !p.sample(0x0202) && !p.sample(0x0200) && p.sample(0x0200);
+}
+constexpr bool testVolume() {
+  VolumeButton b(cfg::up);
+  return !b.step(true,0) && b.step(true,30) && !b.step(true,599) &&
+    b.step(true,600) && !b.step(true,779) && b.step(true,780) &&
+    !b.step(false,800) && !b.step(false,850) && !b.step(false,1100);
+}
+static_assert(testPlayback() && testVolume(), "Status audio atau tombol volume gagal");
 
 constexpr bool testButtons() {
   Button b(cfg::next);

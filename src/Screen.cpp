@@ -14,6 +14,16 @@ static char digits[8];
 
 static uint32_t testAt;
 static bool testing, refresh;
+static uint32_t volumeAt;
+static bool showingVolume;
+void showVolume(int level) {
+  showingVolume=true;
+  volumeAt=millis();
+  snprintf(digits,sizeof digits,"V%02d",level);
+  matrix.displayClear();
+  matrix.setTextAlignment(PA_CENTER);
+  matrix.print(digits);
+}
 uint32_t clockTime() { return rtc.now().unixtime(); }
 void sync(uint32_t epoch) { rtc.adjust(DateTime(epoch)); }
 void apply() { matrix.setIntensity(settings.brightness); refresh=true; }
@@ -63,6 +73,11 @@ void render(const Session &s, uint32_t now, const char *error) {
   static uint32_t since = 0, sampled = 0;
   static bool scrolling = false;
   static int last = -1;
+  if (showingVolume) {
+    if (now-volumeAt<1000 && s.phase!=Phase::Fault && s.phase!=Phase::Done) return;
+    showingVolume=false;
+    refresh=true;
+  }
   if (testing && s.phase == Phase::Idle && now-testAt<2000) return;
   const bool changed = refresh || testing || previous != s.phase || index != s.index;
   const bool alternate = s.phase == Phase::Idle || s.phase == Phase::Running;

@@ -4,7 +4,8 @@
 #include "Portal.h"
 
 Session session;
-Button up(cfg::up), down(cfg::down), nextButton(cfg::next);
+VolumeButton up(cfg::up), down(cfg::down);
+Button nextButton(cfg::next);
 const char *error = "ERROR AUDIO";
 
 void advance(Key key, bool finished) {
@@ -47,8 +48,18 @@ void loop() {
       session.phase = Phase::Fault;
       logEvent(error);
     } else {
-      if (up.update(digitalRead(up.pin) == LOW, now) == Key::Press) audio::volume(1);
-      if (down.update(digitalRead(down.pin) == LOW, now) == Key::Press) audio::volume(-1);
+      const bool plus=up.step(digitalRead(up.pin)==LOW,now);
+      const bool minus=down.step(digitalRead(down.pin)==LOW,now);
+      if ((plus || minus) && !(up.stable && down.stable)) {
+        const int level=audio::currentVolume();
+        if ((plus && level<30) || (minus && level>0)) audio::volume(plus ? 1 : -1);
+        if (level!=audio::currentVolume() || now-(plus ? up : down).pressedAt<100) {
+          screen::showVolume(audio::currentVolume());
+          char line[48];
+          snprintf(line,sizeof line,"VOL%c GPIO%u = %d",plus?'+':'-',plus?up.pin:down.pin,audio::currentVolume());
+          logEvent(line);
+        }
+      }
       static bool suppressNext = false;
       const bool pressed = digitalRead(nextButton.pin) == LOW;
       if (session.phase != Phase::Idle && session.phase != Phase::Confirm && pressed)

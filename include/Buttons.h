@@ -28,3 +28,15 @@ struct Button {
     return Key::None;
   }
 };
+
+struct VolumeButton : Button {
+  using Button::Button;
+  uint32_t repeated = 0;
+  constexpr bool step(bool pressed, uint32_t now) {
+    const auto key = update(pressed,now);
+    if (key != Key::Press && !(raw && stable && now-pressedAt >= 600 && now-repeated >= 180))
+      return false;
+    repeated = now;
+    return true;
+  }
+};

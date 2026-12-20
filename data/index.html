@@ -43,6 +43,10 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <div class="line"><div><small id="caption">Sisa waktu</small><div id="timer">--:--</div></div><div><small>Tahap</small><b id="number">– / 6</b><small id="track"></small></div></div>
 <progress id="bar" max="100" value="0"></progress>
 <button id="start" disabled>Mulai mobilisasi</button>
+<div id="startPanel" hidden>
+<p id="question" role="status"></p>
+<div class="grid"><button id="cancelStart">Batal</button><button id="acceptStart">Ya, mulai</button></div>
+</div>
 </article>
 <article><h2>Pilih tahap awal</h2><div class="grid" id="choices"></div></article>
 <article><div class="line"><b>Volume speaker</b><output id="level"></output></div>
@@ -125,8 +129,12 @@ $('form').onsubmit=e=>{
  for(const k of [...Object.keys(fields),'ssid','password']) data[k]=$(k).value;
  send('save','',data);
 };
+let pendingStage=null;
 function render(){
  const ok=online&&!busy, idle=ok&&s.phase===0&&!s.track;
+ if(!idle||pendingStage!==s.index)pendingStage=null;
+ $('startPanel').hidden=pendingStage===null;
+ $('start').hidden=pendingStage!==null;
  put('link',online?'● Terhubung':'Terputus');$('link').className=online?'':'off';
  for(const id of ['edit','reset','sync','led','test']) $(id).disabled=!idle;
  $('stop').disabled=!(ok&&s.phase===0&&s.track);
@@ -143,7 +151,7 @@ function render(){
  if($('scroll').textContent!==title)put('scroll',title);
  $('scroll').style.animationDuration=(s.speed*(title.length*6+32)/1000)+'s';
  put('number',(i+1)+' / 6');put('track',s.track?'Trek '+pad(s.track):'');
- put('timer',fmt(s.left));put('caption',p<2?'Durasi tahap':'Sisa waktu');
+ put('timer',fmt(s.left));put('caption',p===1?'Menunggu audio pembuka selesai':p===0?'Durasi tahap':'Sisa waktu');
  $('bar').value=100*(1-s.left/s.rows[i][1]);
  put('start',p===4?'Konfirmasi ke tahap '+(i+2):p===5?'Nyalakan ulang untuk sesi baru':p===6?'Periksa perangkat':p===0?(s.track?'Uji audio berlangsung':'Mulai tahap '+(i+1)):'Sesi berlangsung');
  if(!drag){$('volume').value=s.volume;put('level',s.volume+' / 30')}
@@ -174,7 +182,20 @@ function send(action,value='',extra={}){
  if(!online||busy)return;
  busy=true;render();return request(action,value,extra);
 }
-$('start').onclick=()=>{if(s.phase===4)send('confirm');else if(confirm('Mulai '+s.rows[s.index][0]+'?'))send('start')};
+$('start').onclick=()=>{
+ if(!online||busy)return;
+ if(s.phase===4)return send('confirm');
+ if(s.phase!==0||s.track)return;
+ pendingStage=s.index;
+ put('question','Mulai '+s.rows[s.index][0]+' selama '+fmt(s.rows[s.index][1])+'?');
+ render();
+};
+$('cancelStart').onclick=()=>{pendingStage=null;render()};
+$('acceptStart').onclick=()=>{
+ if(!online||busy||s.phase!==0||s.track||pendingStage!==s.index)return;
+ pendingStage=null;
+ return send('start');
+};
 $('volume').oninput=e=>{drag=true;put('level',e.target.value+' / 30')};
 $('volume').onchange=e=>{drag=false;send('volume',e.target.value)};
 $('color').onchange=e=>document.querySelector('.hero').style.setProperty('--led',e.target.value);
