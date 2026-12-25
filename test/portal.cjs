@@ -47,10 +47,13 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
  state.index=0;
  assert.equal(elements.choices.children.length,6);
  assert.equal(ctx.timers().d0,60);
- elements.d0.value='00:60';assert.equal(ctx.timers(),null);
- elements.d0.value='00:15';assert.equal(ctx.timers(),null);
- elements.d0.value='10:00';elements.w0.value='30';elements.copy.onclick();
- assert.equal(ctx.timers().d5,600);
+ elements.d0.value='00:00:60';assert.equal(ctx.timers(),null);
+ elements.d0.value='00:00:15';assert.equal(ctx.timers(),null);
+ assert.equal(ctx.parseTime('99:59:59'),359999);
+ assert.equal(ctx.parseTime('100:00:00'),-1);
+ assert.equal(vm.runInContext('fmt(360000)',ctx),'100:00:00');
+ elements.d0.value='20:10:00';elements.w0.value='00:00:30';elements.copy.onclick();
+ assert.equal(ctx.timers().d5,72600);
  await ctx.send('save','',ctx.timers());assert.equal(post.w5,'30');
  state.phase=2;await ctx.request();assert.equal(elements.edit.disabled,true);
  assert.equal(elements.otaCard.disabled,true);
@@ -58,7 +61,7 @@ vm.runInContext(html.split('<script>')[1].split('</script>')[0].replace(/poll\(\
  state.phase=4;await ctx.request();assert.equal(elements.start.disabled,false);
  await elements.start.onclick();assert.equal(post.action,'confirm');
  state.phase=5;await ctx.request();assert.equal(elements.start.disabled,true);
- offline=true;await ctx.request();assert.equal(elements.timer.textContent,'--:--');
+ offline=true;await ctx.request();assert.equal(elements.timer.textContent,'--:--:--');
  offline=false;state.phase=0;await ctx.request();assert.equal(elements.edit.disabled,false);
  assert.equal(elements.otaCard.disabled,false);
  state.battery=9;state.batteryMv=3470;state.lowBattery=true;await ctx.request();

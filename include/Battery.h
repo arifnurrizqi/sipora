@@ -18,4 +18,40 @@ constexpr int estimate(int mv) {
     return (i-1)*10 + (mv-curve[i-1])*10/(curve[i]-curve[i-1]);
   return 100;
 }
+
+// Jalur lambat khusus angka di header dan matriks.
+struct LevelFilter {
+  int displayed=-1, direction=0;
+  int32_t averageUv=0;
+  uint32_t changedAt=0;
+
+  constexpr void sample(int mv,uint32_t now) {
+    if(estimate(mv)<0) {
+      displayed=-1;
+      direction=0;
+      return;
+    }
+    if(displayed<0) {
+      averageUv=mv*1000;
+      displayed=estimate(mv);
+      changedAt=now;
+    } else {
+      // Bobot 5%. Mikrovolt menjaga presisi untuk perubahan kecil.
+      averageUv+=(mv*1000-averageUv)/20;
+    }
+  }
+
+  constexpr void tick(uint32_t now) {
+    if(displayed<0 || now-changedAt<5000) return;
+    const int target=estimate((averageUv+500)/1000);
+    const int delta=target-displayed;
+    if(!delta) return;
+    const int step=delta>0 ? 1 : -1;
+    // Mulai atau berbalik arah setelah selisih 2 poin, kecuali 0 dan 100.
+    if(step!=direction && delta>-2 && delta<2 && target!=0 && target!=100) return;
+    displayed+=step;
+    direction=step;
+    changedAt=now;
+  }
+};
 }

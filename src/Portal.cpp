@@ -43,6 +43,8 @@ static void status() {
   num("brightness",settings.brightness); num("speed",settings.speed);
   num("hold",settings.hold); num("defaultVolume",settings.volume);
   num("heap",ESP.getFreeHeap()); num("uptime",millis()/1000);
+  num("cpuMHz",getCpuFrequencyMhz());
+  cJSON_AddStringToObject(j,"resetReason",resetReason());
   num("clients",WiFi.softAPgetStationNum());
   num("buttons",(!digitalRead(cfg::up)) | ((!digitalRead(cfg::down))<<1) | ((!digitalRead(cfg::next))<<2));
   num("audio",audioOK && session.phase!=Phase::Fault);
@@ -84,8 +86,11 @@ static int configure(bool reset) {
     strcpy(next.password,settings.password);
   } else {
     for(int i=0;i<6;i++) {
-      next.duration[i]=number("d"+String(i),2,5999);
-      next.warning[i]=number("w"+String(i),1,5998);
+      const long duration=number("d"+String(i),2,cfg::maxDuration);
+      const long warning=number("w"+String(i),1,cfg::maxDuration-1);
+      if(duration<0 || warning<0 || warning>=duration) return 400;
+      next.duration[i]=duration;
+      next.warning[i]=warning;
     }
     next.brightness=number("brightness",0,15);
     next.speed=number("speed",15,100);
@@ -263,6 +268,7 @@ void portalBegin() {
 void portalLoop() {
   if(Serial.available()) {
     const int ch=Serial.read();
+    if(ch=='r') Serial.printf("[Boot] Reset %s | CPU %u MHz\n",resetReason(),getCpuFrequencyMhz());
     if(ch=='b') Serial.printf("[Baterai] v%s GPIO%u %d mV level=%d%% rendah=%d\n",
       SIPORA_VERSION,cfg::batteryPin,battery::millivolts(),battery::percent(),battery::low());
     if(ch=='t') Serial.printf("[SIPORA] fase=%d tahap=%u sisa=%lu trek=%d volume=%d GPIO0=%d GPIO1=%d NEXT=%d\n",

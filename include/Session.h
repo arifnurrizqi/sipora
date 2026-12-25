@@ -6,8 +6,8 @@ enum class Key { None, Press, Tap, Hold };
 
 struct Session {
   const Settings *config = nullptr;
-  constexpr uint16_t duration() const { return config ? config->duration[index] : stage().seconds; }
-  constexpr uint16_t threshold() const { return config ? config->warning[index] : stage().warningSeconds; }
+  constexpr uint32_t duration() const { return config ? config->duration[index] : stage().seconds; }
+  constexpr uint32_t threshold() const { return config ? config->warning[index] : stage().warningSeconds; }
   Phase phase = Phase::Idle;
   unsigned index = 0;
   uint32_t started = 0;

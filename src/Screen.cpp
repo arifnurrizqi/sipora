@@ -51,6 +51,7 @@ void showVolume(int level) {
 uint32_t clockTime() { return rtc.now().unixtime(); }
 void sync(uint32_t epoch) { rtc.adjust(DateTime(epoch)); }
 void apply() { matrix.setIntensity(settings.brightness); refresh=true; }
+void finishBoot() { matrix.displayClear(); apply(); }
 void test() {
   showingBattery=lowMessage=false;
   testing=true;
@@ -61,7 +62,7 @@ void test() {
 
 bool begin() {
   matrix.begin();
-  apply();
+  matrix.setIntensity(0);
   matrix.setTextAlignment(PA_CENTER);
   matrix.print("BOOT");
   delay(1000);  // Sama dengan urutan boot pada program uji RTC.
@@ -135,7 +136,7 @@ void render(const Session &s, uint32_t now, const char *error) {
     last = -1;
     matrix.displayClear();
   } else if (s.phase == Phase::Running && s.warned) {
-    // Pertahankan MM:SS sejak pengingat berbunyi hingga beep.
+    // Pertahankan timer sejak pengingat berbunyi hingga beep.
     if (scrolling) {
       scrolling = false;
       matrix.displayClear();
@@ -177,7 +178,8 @@ void render(const Session &s, uint32_t now, const char *error) {
     const int left = s.phase == Phase::Beep ? 0 : s.remaining(now);
     if (last == left) return;
     last = left;
-    snprintf(digits, sizeof digits, "%02d:%02d", left / 60, left % 60);
+    if(left>=3600) snprintf(digits,sizeof digits,"%02dH%02d",left/3600,left/60%60);
+    else snprintf(digits,sizeof digits,"%02d:%02d",left/60,left%60);
   }
   matrix.setTextAlignment(PA_CENTER);
   matrix.print(digits);

@@ -13,6 +13,7 @@ Event poll();
 }
 
 namespace screen {
+void finishBoot();
 void showBattery();
 void progress(int percent);
 void showVolume(int level);

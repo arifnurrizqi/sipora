@@ -1,4 +1,4 @@
-# SIPORA v1.1.0 — pengingat mobilisasi ESP32-C3
+# SIPORA v1.1.2 — pengingat mobilisasi ESP32-C3
 
 Durasi demo 60 detik dan pengingat saat tersisa 15 detik hanya untuk uji meja. Sesuaikan keenam timer melalui portal sesuai protokol yang disetujui sebelum penggunaan pada pasien. Nilai awal di `include/Config.h` dipakai saat belum ada pengaturan tersimpan atau saat memulihkan bawaan.
 
@@ -9,7 +9,8 @@ Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga
 1. Build dan Upload firmware dari PlatformIO. Halaman `data/index.html` disertakan dalam firmware. Tidak perlu Upload Filesystem.
 2. Kata sandi awal hotspot adalah `sipora123`. Saat pertama kali memperbarui konfigurasi versi 1, kata sandi lama diganti sekali tanpa mengubah timer. Kirim `?` melalui Serial Monitor USB 115200 untuk melihat kredensial tersimpan. Semua orang yang terhubung ke hotspot dapat mengendalikan alat.
 3. Hubungkan HP ke WiFi SIPORA, pilih tetap terhubung tanpa internet, lalu buka http://192.168.4.1/ jika portal tidak muncul otomatis. Hotspot aktif selama perangkat menyala.
-4. Saat siaga, buka Pengaturan. Isi MM:SS (00:02 sampai 99:59) dan sisa waktu pengingat dalam detik (minimal 1 dan kurang dari durasi). Pilih Demo atau salin tahap pertama bila perlu. Tekan Simpan. Pengaturan tersimpan di NVS. Volume di Dasbor hanya mengatur suara saat ini.
+4. Saat siaga, buka Pengaturan. Isi durasi tahap dan sisa waktu pengingat dalam HH:MM:SS. Durasi per tahap antara 00:00:02 dan 99:59:59. Sisa pengingat minimal 00:00:01 dan harus kurang dari durasi. Pilih Demo atau salin tahap pertama bila perlu, lalu tekan Simpan. Dasbor dan total juga memakai HH:MM:SS. Matriks memakai HHhMM mulai satu jam dan MM:SS di bawahnya.
+   Konfigurasi lama dimigrasikan dari NVS ke format dengan detik 32-bit. Versi sebelumnya tetap dapat membaca pengaturan terakhir dari format lamanya saat rollback.
 5. Menu pengaturan hotspot sudah dihapus. Perangkat lama tetap memakai SSID dan kata sandi yang tersimpan. Pemulihan bawaan hanya mereset timer dan pengaturan perangkat. Hindari memutus daya selama sesi.
 6. Di Diagnostik, sinkronkan jam dari HP dan uji matriks serta 13 trek. Hentikan uji sebelum memulai sesi. Pantau tombol, koneksi dan memori. Riwayat berisi 16 peristiwa terakhir di RAM, dengan waktu relatif sejak boot.
 7. Uji mulai dari Dasbor, putuskan WiFi HP, lalu sambungkan kembali. Timer harus terus berjalan di alat. Bandingkan countdown dan tahap di kedua tampilan. Uji konfirmasi dari tombol dan web. Nyalakan ulang setelah selesai untuk memeriksa persistensi.
@@ -18,8 +19,11 @@ Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga
 
 ## Baterai 1 × 18650
 
+Firmware v1.1.2 menjalankan CPU di 80 MHz. Matriks mulai di kecerahan minimum dan kembali ke pengaturan pengguna sekitar 350 ms setelah portal selesai inisialisasi. Batas daya WiFi tetap 8,5 dBm. Perubahan ini mengurangi beban CPU dan membantu memisahkan lonjakan saat boot. Penyebab reset terakhir tersedia di Diagnostik atau lewat perintah `r` di Serial Monitor. Jika daya benar-benar putus, boot dapat tercatat sebagai POWER ON. Uji baterai dengan proteksi aktif. Gunakan suplai yang stabil selama OTA.
+
 - Gunakan satu sel Li-ion 4,2 V penuh. Pasang R1 100 kΩ dari positif baterai setelah sakelar dan sebelum boost ke GPIO4. Pasang R2 100 kΩ dan kapasitor 100 nF secara paralel dari GPIO4 ke GND bersama. Jangan sambungkan tegangan sel langsung ke GPIO4.
-- Firmware membaca ADC1 GPIO4 tiap 50 ms, mengambil median sembilan sampel, lalu meratakan pembacaan. Persentase adalah perkiraan tegangan berbeban, bukan pengukuran kapasitas atau status pengisian. Angka dapat berubah saat speaker aktif. Pembacaan di luar 2,0–4,4 V ditandai dengan tanda hubung. Gunakan rangkaian proteksi sel terpisah.
+- v1.1.1 dapat diuji tanpa kapasitor tambahan. ADC1 GPIO4 dibaca setiap 50 ms. Untuk persentase di matriks dan header, firmware mengambil median 21 sampel (sekitar 1,05 detik), lalu memberi bobot 5% pada setiap median baru. Saat mulai atau berbalik arah, indikator menunggu selisih minimal dua poin kecuali untuk mencapai 0% atau 100%. Perubahan dibatasi satu poin setiap lima detik. Saat boot, setelah kalibrasi atau saat sinyal kembali valid, angka dimulai dari median pertama.
+- Persentase adalah estimasi berdasarkan tegangan berbeban dan dapat tertinggal saat beban berubah cepat. Pembacaan di luar 2,0–4,4 V ditandai dengan tanda hubung. Gunakan rangkaian proteksi sel terpisah. Kalibrasi dan peringatan memakai jalur lebih cepat dengan median sembilan sampel, sehingga peringatan dapat muncul sebelum persentase turun. Utamakan peringatan baterai lemah.
 - Tekan VOL+ dan VOL− bersamaan (selisih sekitar 0,1 detik atau kurang) untuk melihat persentase selama tiga detik di matriks. Lepaskan kedua tombol sebelum mengatur volume. Countdown tetap berjalan. Alarm akhir, kesalahan dan pembaruan firmware mendapat prioritas.
 - Header portal menampilkan persentase. Saat tegangan tersaring ≤3,50 V selama sepuluh pembacaan median (sekitar 4,5 detik), header menunjukkan baterai lemah dan matriks menggulir LOW BATTERY paling sering sekali per menit ketika siaga atau latihan sebelum pengingat. Peringatan hilang pada ≥3,60 V. Tidak ada suara tambahan.
 - Kalibrasi saat alat siaga. Masuk **Pengaturan → Pembaruan firmware → login administrator → Kalibrasi tegangan baterai**. Ukur tegangan di masukan R1 terhadap GND saat stabil, bukan di GPIO4. Masukkan nilai multimeter 2,500–4,250 V, misalnya 3,85, lalu simpan. Koreksi satu titik dibatasi ±20% dari rasio bawaan. Faktor tersimpan di NVS terpisah dan tidak dihapus oleh reset timer. Reset kalibrasi mengembalikan rasio 2:1. Kalibrasi tidak memerlukan upload firmware.
@@ -56,7 +60,7 @@ Firmware lama belum memiliki penerima OTA. Pemasangan versi ini melalui USB dipe
 
 ### Update berikutnya dari HP
 
-1. Salin paket `firmware/SIPORA_v1.1.0.bin` atau versi terbaru ke HP. Gunakan peramban biasa jika jendela captive portal tidak menyediakan pemilih berkas.
+1. Salin paket `firmware/SIPORA_v1.1.2.bin` atau versi terbaru ke HP. Gunakan peramban biasa jika jendela captive portal tidak menyediakan pemilih berkas.
 2. Saat alat siaga dan tidak sedang menguji audio, ketuk **Pengaturan → Pembaruan firmware**. Masukkan kata sandi administrator dan ketuk **Masuk**.
 3. Periksa versi, pilih berkas `.bin`, periksa nama dan ukuran, lalu ketuk **Update firmware**. Jaga daya dan WiFi tetap stabil. Jangan tutup halaman.
 4. Portal dan matriks menampilkan persentase. Alat mengunci tombol sesi dan perintah kontrol selama penulisan. Angka 100% muncul setelah validasi dan pemilihan slot boot berhasil.

@@ -1,6 +1,31 @@
 // Pengujian saat kompilasi, tanpa memakai RAM board.
 #include "Buttons.h"
 #include "Battery.h"
+constexpr bool checkLevelFilter() {
+  battery::LevelFilter f;
+  const uint32_t start=0xffffff00U;
+  f.sample(3780,start);
+  for(unsigned i=1;i<=60;i++) {
+    f.sample(i%2 ? 3730 : 3830,start+i*1050);
+    f.tick(start+i*1050);
+    if(f.displayed!=50) return false;
+  }
+  f.sample(0,0);
+  if(f.displayed!=-1) return false;
+  f.sample(3780,start);
+  f.sample(3500,start+1050);
+  f.tick(start+4999);
+  if(f.displayed!=50) return false;
+  f.tick(start+5000);
+  f.tick(start+9999);
+  if(f.displayed!=49) return false;
+  f.tick(start+10000);
+  if(f.displayed!=48) return false;
+  f.sample(4200,start+11000);
+  f.tick(start+15000);
+  return f.displayed==49;
+}
+static_assert(checkLevelFilter(),"Filter level baterai gagal");
 constexpr bool batteryKeys() {
   VolumeKeys keys;
   using A=VolumeAction;
@@ -78,15 +103,16 @@ static_assert(testSession(), "Urutan sesi gagal");
 
 constexpr bool customTimer() {
   Settings custom;
-  custom.duration[3]=600;
-  custom.warning[3]=30;
+  custom.duration[3]=cfg::maxDuration;
+  custom.warning[3]=72000;
   Session s;
   s.config=&custom;
   s.index=3;
   s.update(0,Key::Hold,false);
   s.update(7000,Key::None,true);
-  return s.remaining(7000)==600 && !s.update(576999,Key::Tap,false) &&
-    s.update(577000,Key::None,false)==10 &&
-    s.update(607000,Key::None,false)==13;
+  const uint32_t warningAt=7000+(cfg::maxDuration-72000)*1000;
+  return s.remaining(7000)==cfg::maxDuration && !s.update(warningAt-1,Key::Tap,false) &&
+    s.update(warningAt,Key::None,false)==10 &&
+    s.update(7000+cfg::maxDuration*1000,Key::None,false)==13;
 }
 static_assert(customTimer(), "Timer kustom gagal");

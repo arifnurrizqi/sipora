@@ -17,7 +17,7 @@ article{border:1px solid #dbe4e6;border-radius:18px;padding:20px;background:whit
 #matrix{overflow:hidden;background:radial-gradient(#294345 1px,transparent 1.5px) 0 0/5px 5px,#081c21;border-radius:10px;margin:20px 0 12px;padding:13px 0;color:var(--led);font:bold 19px monospace;letter-spacing:2px}
 #scroll{white-space:nowrap;display:inline-block;padding-left:100%;animation:run 13s linear infinite}
 @keyframes run{to{transform:translateX(-100%)}}
-#timer{font:600 clamp(54px,10vw,82px)/1.3 monospace;letter-spacing:-3px}
+#timer{font:600 clamp(30px,7.5vw,74px)/1.3 monospace;letter-spacing:-1px}
 progress{width:100%;height:10px;accent-color:#56d8bd;margin:10px 0 18px}
 .primary,.selected{background:#00776b;color:white;border-color:transparent}.primary{width:100%;margin-top:12px}
 .hero button{background:#77e4ca;color:#102c33;border:0;width:100%}
@@ -27,10 +27,10 @@ h2{font-size:18px;margin:0 0 12px}p{margin:8px 0}
 #choices span{font-size:20px;font-weight:400}
 input,select{width:100%;margin:4px 0;color:#142e36;accent-color:#00776b}
 fieldset{border:0;padding:0;margin:0;min-width:0}
-.row{display:grid;grid-template-columns:1fr 90px 84px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #edf1f2;font-size:14px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 104px 104px;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid #edf1f2;font-size:14px}
 #msg{position:sticky;top:5px;z-index:2;background:#fff3db;border-radius:10px;padding:10px}#msg:empty{display:none}
 pre{font:14px/1.8 monospace;white-space:pre-wrap}
-@media(max-width:550px){article,.hero{padding:15px}#choices{grid-template-columns:1fr}.row{grid-template-columns:1fr 73px 66px;font-size:13px}nav button{font-size:13px}input{padding:9px 6px}}
+@media(max-width:550px){article,.hero{padding:15px}#choices{grid-template-columns:1fr}.row{grid-template-columns:minmax(0,1fr) 78px 78px;font-size:13px}nav button{font-size:13px}input{padding:9px 6px}}
 #otaCard{width:100%;margin-top:20px;text-align:left;padding:18px;border-radius:16px}
 #otaCard small{margin-top:4px;font-weight:400}
 #battery{font-size:14px;font-weight:650;text-align:right;color:#087368}
@@ -50,7 +50,7 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <article class="hero">
 <div class="line"><b id="phase">Menunggu alat</b><span id="clock">--:--:--</span></div>
 <div id="matrix"><span id="scroll">SIPORA</span></div>
-<div class="line"><div><small id="caption">Sisa waktu</small><div id="timer">--:--</div></div><div><small>Tahap</small><b id="number">– / 6</b><small id="track"></small></div></div>
+<div class="line"><div><small id="caption">Sisa waktu</small><div id="timer">--:--:--</div></div><div><small>Tahap</small><b id="number">– / 6</b><small id="track"></small></div></div>
 <progress id="bar" max="100" value="0"></progress>
 <button id="start" disabled>Mulai mobilisasi</button>
 <div id="startPanel" hidden>
@@ -68,9 +68,9 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 <form id="form"><fieldset id="edit" disabled>
 <article><h2>Timer mobilisasi</h2>
 <div class="grid"><button type="button" id="demo">Demo · 1 menit</button><button type="button" id="copy">Samakan dengan tahap 1</button></div>
-<p id="preset"></p><div class="row"><b>Tahap</b><b>MM:SS</b><b>Sisa (dtk)</b></div>
+<p id="preset"></p><div class="row"><b>Tahap</b><b>Durasi</b><b>Sisa</b></div>
 <div id="rows"></div><p id="total"></p>
-<small>Sisa adalah waktu pengingat sebelum alarm. Total tidak termasuk pembuka, beep, dan konfirmasi.</small></article>
+<small>Isi durasi dan sisa waktu pengingat dalam HH:MM:SS. Total tidak termasuk pembuka, beep, dan konfirmasi.</small></article>
 <article><h2>Perangkat</h2><div id="fields" class="grid"></div>
 <button class="primary">Simpan pengaturan</button></article></fieldset></form>
 <div class="line"><button id="reload">Muat ulang</button><button id="reset" disabled>Pulihkan bawaan</button></div>
@@ -105,7 +105,8 @@ pre{font:14px/1.8 monospace;white-space:pre-wrap}
 </main>
 <script>
 const $=id=>document.getElementById(id), put=(id,v)=>$(id).textContent=v;
-const pad=n=>String(n).padStart(2,'0'), fmt=n=>pad(Math.floor(n/60))+':'+pad(n%60);
+const pad=n=>String(n).padStart(2,'0');
+const fmt=n=>[Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(pad).join(':');
 const names=['Napas dan pergelangan kaki','Setengah duduk','Miring kanan dan kiri','Duduk bersandar dan di tepi tempat tidur','Berdiri mandiri','Berjalan perlahan'];
 const fields={brightness:['Kecerahan LED',0,15],speed:['Jeda geser LED (ms)',15,100],defaultVolume:['Volume awal',0,30],hold:['Tahan NEXT (ms)',1000,5000]};
 let s,online=false,busy=false,dirty=false,seq=0,drag=false;
@@ -116,28 +117,28 @@ document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
 names.forEach((name,i)=>{
  const b=document.createElement('button');b.innerHTML='<span>'+pad(i+1)+'</span>'+name;
  b.disabled=true;b.onclick=()=>send('select',i);$('choices').append(b);
- $('rows').insertAdjacentHTML('beforeend','<div class="row"><label for="d'+i+'">'+(i+1)+'. '+name+'</label><input required maxlength="5" placeholder="MM:SS" id="d'+i+'"><input aria-label="Pengingat tahap '+(i+1)+'" required type="number" min="1" max="5998" id="w'+i+'"></div>');
+ $('rows').insertAdjacentHTML('beforeend','<div class="row"><label for="d'+i+'">'+(i+1)+'. '+name+'</label><input required maxlength="8" placeholder="HH:MM:SS" id="d'+i+'"><input aria-label="Pengingat tahap '+(i+1)+'" required maxlength="8" placeholder="HH:MM:SS" id="w'+i+'"></div>');
 });
 for(const [id,[label,min,max]] of Object.entries(fields))
  $('fields').insertAdjacentHTML('beforeend','<label>'+label+'<input required type="number" id="'+id+'" min="'+min+'" max="'+max+'"></label>');
 for(let n=1;n<=13;n++) $('mp3').add(new Option('Trek '+pad(n)+' · '+(n<7?'Pembuka '+n:n<13?'Pengingat '+(n-6):'Alarm'),n));
 function parseTime(v){
- if(!/^\d{1,2}:[0-5]\d$/.test(v)) return -1;
- const [m,t]=v.split(':').map(Number);return m*60+t;
+ if(!/^\d{2}:[0-5]\d:[0-5]\d$/.test(v)) return -1;
+ const [h,m,t]=v.split(':').map(Number);return h*3600+m*60+t;
 }
 function timers(){
  let total=0,data={},demo=true;
  for(let i=0;i<6;i++){
-  const d=parseTime($('d'+i).value),w=Number($('w'+i).value);
+  const d=parseTime($('d'+i).value),w=parseTime($('w'+i).value);
   if(d<2 || !Number.isInteger(w) || w<1 || w>=d){
-   put('total','Periksa tahap '+(i+1)+'. Gunakan MM:SS dan pengingat lebih pendek dari durasi.');return null;
+   put('total','Periksa tahap '+(i+1)+'. Gunakan HH:MM:SS dan sisa pengingat antara satu detik dan sebelum durasi habis.');return null;
   }
   total+=d;data['d'+i]=d;data['w'+i]=w;demo=demo&&d===60&&w===15;
  }
  put('preset',demo?'Mode demo':'Mode kustom');put('total','Total enam tahap · '+fmt(total));return data;
 }
 function loadForm(){
- s.rows.forEach((r,i)=>{$('d'+i).value=fmt(r[1]);$('w'+i).value=r[2]});
+ s.rows.forEach((r,i)=>{$('d'+i).value=fmt(r[1]);$('w'+i).value=fmt(r[2])});
  for(const k of Object.keys(fields)) $(k).value=s[k];
  dirty=false;timers();
 }
@@ -145,8 +146,8 @@ $('form').oninput=()=>{dirty=true;timers()};
 $('reload').onclick=()=>{if(s)loadForm()};
 for(const id of ['copy','demo']) $(id).onclick=()=>{
  for(let i=0;i<6;i++){
-  $('d'+i).value=id==='demo'?'01:00':$('d0').value;
-  $('w'+i).value=id==='demo'?15:$('w0').value;
+  $('d'+i).value=id==='demo'?'00:01:00':$('d0').value;
+  $('w'+i).value=id==='demo'?'00:00:15':$('w0').value;
  }
  dirty=true;timers();
 };
@@ -176,7 +177,7 @@ function render(){
  $('volume').disabled=!ok||s.phase>=5;
  $('start').disabled=!(idle||(ok&&s.phase===4));
  [...$('choices').children].forEach((b,i)=>{b.disabled=!idle;b.classList.toggle('selected',s&&s.index===i)});
- if(!online){put('timer','--:--');put('phase','Tidak terhubung');put('clock','--:--:--');return}
+ if(!online){put('timer','--:--:--');put('phase','Tidak terhubung');put('clock','--:--:--');return}
  const p=s.phase,i=s.index;
  put('fwVersion','v'+s.version+' · Khusus administrator');
  put('lock',s.updating?'Pembaruan firmware berlangsung.':idle?'Pengaturan tersedia saat siaga.':'Pengaturan terkunci selama sesi atau uji audio.');
@@ -191,7 +192,8 @@ function render(){
  put('start',p===4?'Konfirmasi ke tahap '+(i+2):p===5?'Nyalakan ulang untuk sesi baru':p===6?'Periksa perangkat':p===0?(s.track?'Uji audio berlangsung':'Mulai tahap '+(i+1)):'Sesi berlangsung');
  if(!drag){$('volume').value=s.volume;put('level',s.volume+' / 30')}
  put('logs',s.logs.join('\n')||'Belum ada aktivitas');
- put('health',['RTC DS3231   '+(s.clock?'Terdeteksi':'Gagal'),s.rtcInfo,'DFPlayer     '+(s.audio?'Siap':s.clock?'Gangguan':'Belum diuji'),
+ put('health',['Reset boot   '+(s.resetReason||'—'),'CPU          '+(s.cpuMHz?s.cpuMHz+' MHz':'—'),
+ 'RTC DS3231   '+(s.clock?'Terdeteksi':'Gagal'),s.rtcInfo,'DFPlayer     '+(s.audio?'Siap':s.clock?'Gangguan':'Belum diuji'),
  'Hotspot      '+s.live+' · '+s.clients+' klien','Heap bebas   '+Math.round(s.heap/1024)+' KB','Waktu aktif  '+fmt(s.uptime),
  'Tombol aktif '+(['VOL+','VOL−','NEXT'].filter((_,i)=>s.buttons&(1<<i)).join(', ')||'—')].join('\n'));
 }

@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <esp_system.h>
 #include "Buttons.h"
 #include "Devices.h"
 #include "Portal.h"
@@ -9,6 +10,20 @@ Session session;
 VolumeKeys volumeKeys;
 Button nextButton(cfg::next);
 const char *error = "ERROR AUDIO";
+
+const char *resetReason() {
+  switch(esp_reset_reason()) {
+    case ESP_RST_POWERON: return "POWER ON";
+    case ESP_RST_EXT: return "EXTERNAL";
+    case ESP_RST_SW: return "SOFTWARE";
+    case ESP_RST_PANIC: return "PANIC";
+    case ESP_RST_INT_WDT:
+    case ESP_RST_TASK_WDT:
+    case ESP_RST_WDT: return "WATCHDOG";
+    case ESP_RST_BROWNOUT: return "BROWNOUT";
+    default: return "LAINNYA";
+  }
+}
 
 void advance(Key key, bool finished) {
   if (session.phase==Phase::Idle && audio::track()) return;
@@ -26,6 +41,8 @@ void advance(Key key, bool finished) {
 
 void setup() {
   Serial.begin(115200);
+  if(!setCpuFrequencyMhz(80)) Serial.println("[Daya] Gagal mengatur CPU 80 MHz");
+  Serial.printf("[Boot] Reset %s | CPU %u MHz\n",resetReason(),getCpuFrequencyMhz());
   const bool saved=loadSettings();
   session.config=&settings;
   battery::begin();
@@ -39,8 +56,13 @@ void setup() {
     session.phase = Phase::Fault;
   }
   portalBegin();
+  delay(350);
+  screen::finishBoot();
   ota::verifyBoot(portalReady() && session.phase!=Phase::Fault);
   logEvent(saved ? "Sistem dinyalakan" : "Gagal menyimpan konfigurasi");
+  char boot[40];
+  snprintf(boot,sizeof boot,"Penyebab reset: %s",resetReason());
+  logEvent(boot);
   if (session.phase==Phase::Fault) logEvent(error);
 }
 

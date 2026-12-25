@@ -8,6 +8,7 @@ constexpr uint8_t sda = 8, scl = 9, clk = 6, data = 7, cs = 10;
 constexpr uint8_t rx = 20, tx = 21;  // Dari sisi ESP32-C3
 constexpr uint8_t volume = 15;
 constexpr uint16_t beep = 13;
+constexpr uint32_t maxDuration = 99 * 3600UL + 59 * 60UL + 59;
 
 struct Stage {
   const char *name;
@@ -27,7 +28,7 @@ constexpr Stage stages[] = {
 };
 constexpr unsigned count = sizeof(stages) / sizeof(stages[0]);
 constexpr bool valid(unsigned n) {
-  return n == 0 || (stages[n-1].seconds <= 5999 &&
+  return n == 0 || (stages[n-1].seconds <= maxDuration &&
       stages[n-1].warningSeconds > 0 &&
       stages[n-1].warningSeconds < stages[n-1].seconds && valid(n-1));
 }
