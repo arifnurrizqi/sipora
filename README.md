@@ -17,11 +17,12 @@ Untuk diagnosis SSID, kirim huruf kecil `w` di Serial Monitor 115200. Saat siaga
 
 `src/Portal.cpp` menangani SoftAP, DNS, HTTP dan riwayat. `src/Settings.cpp` memvalidasi dan menyimpan konfigurasi. Jalankan `node test/portal.cjs` untuk simulasi JavaScript tanpa perangkat keras.
 
-## Baterai 1 × 18650
+## Baterai 2 × 18650 (1S2P)
 
 Firmware v1.1.2 menjalankan CPU di 80 MHz. Matriks mulai di kecerahan minimum dan kembali ke pengaturan pengguna sekitar 350 ms setelah portal selesai inisialisasi. Batas daya WiFi tetap 8,5 dBm. Perubahan ini mengurangi beban CPU dan membantu memisahkan lonjakan saat boot. Penyebab reset terakhir tersedia di Diagnostik atau lewat perintah `r` di Serial Monitor. Jika daya benar-benar putus, boot dapat tercatat sebagai POWER ON. Uji baterai dengan proteksi aktif. Gunakan suplai yang stabil selama OTA.
 
-- Gunakan satu sel Li-ion 4,2 V penuh. Pasang R1 100 kΩ dari positif baterai setelah sakelar dan sebelum boost ke GPIO4. Pasang R2 100 kΩ dan kapasitor 100 nF secara paralel dari GPIO4 ke GND bersama. Jangan sambungkan tegangan sel langsung ke GPIO4.
+- Konfigurasi yang didokumentasikan menggunakan dua sel Li-ion 4,2 V penuh dalam **1S2P** dan satu BMS 1S dengan rating tertera 15 A. Tegangan paket tetap 4,2 V saat penuh. Gunakan paket 1S2P terproteksi dengan dua sel yang cocok dan memiliki spesifikasi jelas. Hindari sel copotan battery pack dan jangan paralelkan sel dengan tegangan berbeda. Cocokkan ambang proteksi arus BMS serta arus pengisian IP2312 dengan spesifikasi paket. [Peringatan CPSC untuk sel 18650 lepas](https://www.cpsc.gov/Newsroom/News-Releases/2021/CPSC-Issues-Consumer-Safety-Warning-Serious-Injury-or-Death-Can-Occur-if-Lithium-Ion-Battery-Cells-Are-Separated-from-Battery-Packs-and-Used-to-Power-Devices).
+- Pasang R1 100 kΩ dari positif setelah sakelar dan sebelum boost ke GPIO4. Pasang R2 100 kΩ dari GPIO4 ke GND sistem (P−). Konfigurasi saat ini tanpa kapasitor divider. Jika nanti diperlukan, tambahkan 100 nF dari GPIO4 ke GND. Hindari memasukkan tegangan paket langsung ke GPIO4.
 - v1.1.1 dapat diuji tanpa kapasitor tambahan. ADC1 GPIO4 dibaca setiap 50 ms. Untuk persentase di matriks dan header, firmware mengambil median 21 sampel (sekitar 1,05 detik), lalu memberi bobot 5% pada setiap median baru. Saat mulai atau berbalik arah, indikator menunggu selisih minimal dua poin kecuali untuk mencapai 0% atau 100%. Perubahan dibatasi satu poin setiap lima detik. Saat boot, setelah kalibrasi atau saat sinyal kembali valid, angka dimulai dari median pertama.
 - Persentase adalah estimasi berdasarkan tegangan berbeban dan dapat tertinggal saat beban berubah cepat. Pembacaan di luar 2,0–4,4 V ditandai dengan tanda hubung. Gunakan rangkaian proteksi sel terpisah. Kalibrasi dan peringatan memakai jalur lebih cepat dengan median sembilan sampel, sehingga peringatan dapat muncul sebelum persentase turun. Utamakan peringatan baterai lemah.
 - Tekan VOL+ dan VOL− bersamaan (selisih sekitar 0,1 detik atau kurang) untuk melihat persentase selama tiga detik di matriks. Lepaskan kedua tombol sebelum mengatur volume. Countdown tetap berjalan. Alarm akhir, kesalahan dan pembaruan firmware mendapat prioritas.
@@ -86,11 +87,25 @@ Firmware lama belum memiliki penerima OTA. Pemasangan versi ini melalui USB dipe
 
 `src/FirmwareOTA.cpp` menangani login, validasi, penulisan slot dan boot. `src/Portal.cpp` meneruskan POST lokal `/ota/login`, `/ota/chunk`, `/ota/finish` dan `/ota/logout` ke loop perangkat. Browser mengirim potongan 4096 byte dalam Base64 dengan token dan offset. Navigasi pembaruan berada di `data/index.html`. `src/Screen.cpp` menampilkan progres. Tes portal memeriksa alur login dan pengiriman potongan simulasi. Tes paket membandingkan image dengan build, memeriksa HTML serta tanda tangan, lalu memastikan perubahan satu byte ditolak.
 
-## Koneksi
+## Diagram blok dan wiring
+
+### Diagram blok
+
+![Diagram blok SIPORA, dari paket 1S2P dan charger hingga modul kendali](docs/diagram-blok-sipora.svg)
+
+### Diagram wiring
+
+![Diagram wiring SIPORA dengan terminal daya, pembagi tegangan, dan pemetaan GPIO](docs/wiring-sipora.svg)
+
+Diagram mengasumsikan BMS **common-port** dengan terminal B+/B− untuk paket dan P+/P− untuk charger serta boost. Cocokkan label dengan modul fisik. Jika port pengisian terpisah, ikuti pinout pabrikan. Gunakan P− sebagai GND sistem dan pertahankan B− hanya di sisi paket. Jangan jembatani B− ke P−.
+
+- Input IP2312 berasal dari USB-C 5 V. Output BAT+/BAT− terhubung ke sisi terlindung BMS. Sakelar hanya memutus jalur positif ke boost dan divider, sehingga pengisian dapat dilakukan saat beban mati. Matikan beban saat mengisi jika modul charger tidak mendukung penggunaan beban secara bersamaan. Rating pengisian hingga 3 A mengikuti konfigurasi modul dan bukan target wajib. [Datasheet IP2312](https://datasheet4u.com/pdf-down/I/P/2/IP2312-Injoinic.pdf).
+- Distribusikan 5 V dari boost langsung ke pin 5V/VIN ESP32-C3 Mini, MAX7219 dan DFPlayer. DS3231 memakai 3V3, dengan pull-up I²C ke 3,3 V. Hindari memberi daya boost dan USB langsung ke ESP32 secara bersamaan kecuali skema board mendukungnya.
+- Pin sinyal MAX7219 pada gambar mengikuti firmware. Jika memakai MAX7219 pada 5 V sesuai spesifikasi, gunakan buffer level 3,3 V ke 5 V seperti 74AHCT125 pada DIN, CLK, dan CS. [Datasheet MAX7219](https://www.analog.com/media/en/technical-documentation/data-sheets/MAX7219-MAX7221.pdf).
 
 - DS3231 SDA 8, SCL 9. MAX7219 FC16 empat modul DIN 7, CLK 6, CS 10.
 - Tombol normally open ke GND bersama dengan INPUT_PULLUP. VOL+ GPIO0, VOL- GPIO1, NEXT GPIO3.
-- DFPlayer TX ke GPIO20 (RX), DFPlayer RX melalui resistor seri 1 kΩ ke GPIO21 (TX). Satukan GND. UART 9600. Gunakan board dengan USB native untuk Serial Monitor 115200. Periksa apakah pin 20/21 terhubung juga ke konverter USB-UART sebelum memasang DFPlayer.
+- DFPlayer TX 3,3 V ke GPIO20 (RX), DFPlayer RX melalui resistor seri 1 kΩ ke GPIO21 (TX). Jika TX modul berlevel 5 V, gunakan penurun level menuju ESP32. Hubungkan speaker hanya di antara SPK1 dan SPK2. UART 9600. Gunakan USB native untuk Serial Monitor 115200. Periksa apakah pin 20/21 juga terhubung ke konverter USB-UART sebelum memasang DFPlayer. [Panduan DFPlayer Mini](https://wiki.dfrobot.com/dfr0299/).
 - Sakelar ON/OFF memutus daya. RTC yang kehilangan daya memakai waktu kompilasi. Periksa jam setelah upload.
 
 ## microSD
